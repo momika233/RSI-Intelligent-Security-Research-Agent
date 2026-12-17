@@ -1,1702 +1,1904 @@
-# Let Traditional Vulnerability Mining Move Toward Recursive Self-Improvement (RSI)
+# From Traditional Vulnerability Mining to Recursive Self-Improvement
+
+## A Strategic Architecture and Implementation Charter for an Autonomous Security Research Agent
+
+**Document type:** Architecture charter and implementation roadmap\
+**Revision:** 2.0\
+**Date:** 2026-12-17\
+**Design posture:** Guarded autonomy; strategy-only recursive
+self-improvement\
+**Deployment assumption:** Local-first, evidence-driven, black-box
+security research\
+**Primary objective:** Build a system that becomes a more capable
+security researcher through validated experience, rather than merely
+becoming a larger automation pipeline.
+
+------------------------------------------------------------------------
+
+## 1. Executive Summary
+
+The next generation of vulnerability research systems should not be
+defined by the number of tools they invoke, the number of agents they
+instantiate, or the volume of findings they produce. Those are measures
+of activity, not research capability.
+
+A capable autonomous security research system must repeatedly perform a
+disciplined cycle:
+
+1.  Understand a target system and the boundaries of what is actually
+    known.
+2.  Identify security-relevant properties and unexplained behavior.
+3.  Generate competing explanations for observations.
+4.  Design experiments that distinguish those explanations.
+5.  Execute only authorized, policy-compliant experiments.
+6.  Preserve raw observations and their provenance.
+7.  Evaluate evidence, counterevidence, reproducibility, and
+    uncertainty.
+8.  Convert validated experience into reusable knowledge.
+9.  Measure whether that knowledge improves future research.
+10. Improve research strategies under independent evaluation and human
+    governance.
+
+The proposed system is an **Autonomous Security Research Intelligence**
+platform. It retains a five-plane architecture---Control, Research,
+Evidence, Memory, and Evolution---but strengthens the research core and
+makes evaluation a first-class system capability.
+
+The central architectural shift is from **tool-centric vulnerability
+scanning** to **invariant-centric, experiment-driven security
+research**. Instead of starting with a list of vulnerability classes and
+generating payloads, the system models the security properties a target
+is expected to preserve, identifies where observations may contradict
+those properties, and designs controlled experiments to test the
+contradiction.
+
+The system must remain honest about uncertainty. A hypothesis is not a
+finding. A model-generated explanation is not evidence. A successful
+HTTP response is not proof of a vulnerability. A failed experiment is
+not necessarily wasted work. A strategy that performs well on a familiar
+benchmark has not necessarily become more capable.
+
+The system therefore adopts these non-negotiable principles:
+
+-   Evidence takes precedence over model confidence.
+-   Independent verification takes precedence over agent consensus.
+-   Research specifications are separated from execution authority.
+-   Security controls, authorization, sandboxing, and evaluation
+    integrity are outside the RSI mutation boundary.
+-   Memory stores claims with provenance, applicability, uncertainty,
+    contradiction, and revision history---not unqualified facts.
+-   Negative results are retained when they meaningfully constrain
+    future research.
+-   Strategy improvements must generalize to held-out scenarios and real
+    authorized work.
+-   Human approval is required to promote strategy changes into
+    production.
+-   The platform evolves incrementally within its existing execution
+    architecture; it does not require a second task scheduler, premature
+    microservices, or an agent-per-role design.
+
+This document defines the target architecture, research model, evidence
+and memory systems, controlled RSI process, evaluation laboratory,
+safety model, engineering sequence, and measurable acceptance criteria.
+
+------------------------------------------------------------------------
+
+## 2. Mission, Scope, and Success Criteria
+
+### 2.1 Mission
+
+Build an autonomous security research system that can progressively
+improve its ability to understand complex software systems, discover
+security-relevant anomalies, formulate and test hypotheses, verify
+findings, and transfer validated research knowledge across authorized
+targets.
+
+### 2.2 What the system is---and is not
+
+The system is:
+
+-   A research intelligence platform.
+-   A black-box system-understanding engine.
+-   An experiment planner and evidence manager.
+-   A long-lived knowledge-compounding system.
+-   A guarded strategy-improvement system.
+
+The system is not merely:
+
+-   A conventional vulnerability scanner with an LLM interface.
+-   A collection of agents that exchange unverified opinions.
+-   A payload generator.
+-   A report-writing system that treats plausible explanations as
+    findings.
+-   An unrestricted autonomous penetration-testing system.
+-   A self-modifying execution engine.
 
-## From Automated Vulnerability Discovery to Self-Evolving Autonomous Security Research Agents
+### 2.3 Primary success criterion
 
-**A Vision and Architecture Blueprint for the Next Generation of Vulnerability Research Systems**
+The primary success criterion is **measurable improvement in
+independently verified research capability over time**.
+
+A system that completes more tasks but produces no improvement in
+verified discovery, evidence quality, reproducibility, or transfer to
+unfamiliar scenarios has not demonstrated meaningful RSI.
+
+### 2.4 Explicit non-goals
+
+The initial program does not aim to:
+
+-   Replace the existing task system or execution engine.
+-   Introduce microservices solely to match an abstract architecture
+    diagram.
+-   Create permanent agents for every research role.
+-   Allow a model to grant itself authorization or expand scope.
+-   Allow RSI to modify sandbox enforcement, egress policy, credentials,
+    or safety controls.
+-   Optimize for raw request volume, payload count, or report count.
+-   Treat synthetic benchmark performance as proof of real-world
+    capability.
+-   Claim autonomous discovery of zero-days before independent evidence
+    supports that claim.
+
+------------------------------------------------------------------------
+
+## 3. Critical Design Reframing
 
----
+### 3.1 From vulnerability categories to security invariants
+
+Traditional workflows often begin with vulnerability categories such as
+injection, cross-site scripting, server-side request forgery,
+access-control flaws, or business-logic errors. Those categories remain
+useful as taxonomies, but they should not define the system's reasoning
+process.
+
+A stronger starting point is the set of **security invariants** a system
+is expected to preserve.
+
+Examples include:
+
+  -----------------------------------------------------------------------
+  Invariant family                    Research question
+  ----------------------------------- -----------------------------------
+  Identity consistency                Does the system consistently
+                                      associate an action with the
+                                      correct principal?
 
-# 1. Introduction: The Limitations of Traditional Vulnerability Mining
+  Authorization consistency           Are permissions enforced
+                                      consistently across interfaces,
+                                      objects, and state transitions?
+
+  Tenant isolation                    Can data or effects cross tenant
+                                      boundaries contrary to the intended
+                                      policy?
+
+  State consistency                   Do related components agree about
+                                      the current state of an operation?
+
+  Data integrity                      Can untrusted input or an
+                                      unauthorized actor cause an
+                                      unintended state change?
+
+  Trust-boundary integrity            Are trust decisions made at the
+                                      correct boundary and based on
+                                      reliable context?
 
-Traditional vulnerability mining systems were primarily designed to automate predefined security testing workflows.
+  Protocol consistency                Do different layers interpret the
+                                      same interaction consistently?
+
+  Temporal consistency                Do expiration, revocation, replay
+                                      protection, and asynchronous
+                                      operations behave coherently over
+                                      time?
+
+  Business-rule integrity             Do workflows preserve their stated
+                                      business constraints under
+                                      permitted state transitions?
+  -----------------------------------------------------------------------
 
-Their typical operating model is relatively straightforward:
+A vulnerability hypothesis should describe a possible invariant
+violation, the conditions under which it may occur, and the evidence
+that would distinguish it from benign behavior.
 
-1. Receive a target.
-2. Identify exposed assets and services.
-3. Execute predefined scanning and testing procedures.
-4. Analyze responses.
-5. Report potential vulnerabilities.
-
-This approach has delivered considerable value. Automation has made repetitive security assessments faster, improved coverage, and reduced the manual effort required for routine vulnerability discovery.
-
-However, traditional vulnerability mining has a fundamental limitation: **it primarily automates known methods rather than continuously improving its ability to discover unknown security problems.**
-
-Most traditional systems remain dependent on:
-
-- Predefined scanning rules.
-- Manually maintained vulnerability signatures.
-- Static testing workflows.
-- Human-written payload collections.
-- Fixed toolchains.
-- Limited contextual understanding.
-- Short-lived execution context.
-- Fragmented historical records.
-- Human intervention to interpret ambiguous results.
-
-Even when AI agents are introduced, many systems simply place a language model on top of existing tools.
-
-The agent receives an instruction, selects a tool, interprets the output, and decides what to do next.
-
-This improves interaction and orchestration, but it does not necessarily create a system capable of genuine long-term learning.
-
-A system that can call more tools is not automatically more intelligent.
-
-A system that can generate more testing ideas is not necessarily better at discovering vulnerabilities.
-
-A system that remembers previous conversations does not necessarily possess useful research memory.
-
-And a system that modifies its own prompts does not necessarily improve its underlying capabilities.
-
-The next generation of vulnerability research systems must move beyond automation.
-
-It must move toward **Recursive Self-Improvement (RSI)**.
-
----
-
-# 2. A Fundamental Paradigm Shift
-
-The central objective should change from:
-
-> Automate vulnerability scanning and testing.
-
-To:
-
-> Build an autonomous security research agent that continuously improves its ability to understand systems, formulate hypotheses, design experiments, discover security weaknesses, evaluate evidence, learn from failures, and improve its own research strategies.
-
-This represents a fundamental architectural transition.
-
-| Traditional Vulnerability Mining | RSI-Oriented Security Research |
-|---|---|
-| Executes predefined workflows | Continuously improves research strategies |
-| Relies on known vulnerability patterns | Investigates unfamiliar system behavior |
-| Uses static testing procedures | Generates context-aware experiments |
-| Stores scan results | Builds persistent research knowledge |
-| Treats failed tests as unsuccessful operations | Extracts reusable knowledge from failures |
-| Relies on human-written rules | Evaluates and improves candidate strategies |
-| Reports potential vulnerabilities | Establishes evidence-backed findings |
-| Optimizes scanning throughput | Optimizes verified discovery and information value |
-| Uses short-lived task context | Maintains long-term research continuity |
-| Depends on manual capability upgrades | Identifies and evaluates its own capability gaps |
-
-The objective is not to eliminate human expertise.
-
-It is to transform expert security research methods into a persistent, measurable, and progressively improving intelligence system.
-
----
-
-# 3. The New Architecture: Five Interconnected Intelligence Planes
-
-A next-generation vulnerability research agent should not be designed as a collection of loosely connected AI agents.
-
-It should be designed around five interconnected architectural planes.
-
-Each plane has a distinct responsibility, but all five participate in a continuous research and learning cycle.
-
-## 3.1 Control Plane
-
-The Control Plane manages the system's operational authority and execution lifecycle.
-
-Its responsibilities include:
-
-- Identity and access management.
-- Research project management.
-- Authorization scope management.
-- Security policy enforcement.
-- Task scheduling.
-- Worker lifecycle management.
-- Resource allocation.
-- Execution approvals.
-- Global emergency shutdown.
-
-The Control Plane must remain independent of the AI reasoning process.
-
-An AI agent may recommend an action, but it must not be able to grant itself additional permissions.
-
-This separation is essential for preventing autonomous reasoning from becoming uncontrolled execution.
-
-## 3.2 Research Plane
-
-The Research Plane is the intelligence center of the system.
-
-It transforms research objectives into hypotheses, experiments, observations, and conclusions.
-
-Its primary capabilities include:
-
-- System understanding.
-- Attack surface analysis.
-- Behavioral anomaly discovery.
-- Vulnerability hypothesis generation.
-- Experiment planning.
-- Protocol analysis.
-- Business logic analysis.
-- Authentication and authorization analysis.
-- Edge infrastructure analysis.
-- Independent verification.
-- Adversarial reasoning.
-
-The Research Plane should be capable of exploring multiple competing explanations rather than committing prematurely to its first interpretation.
-
-## 3.3 Evidence Plane
-
-The Evidence Plane provides the factual foundation for all research conclusions.
-
-It manages:
-
-- Original observations.
-- HTTP requests and responses.
-- Protocol traces.
-- Execution records.
-- Evidence provenance.
-- Content integrity.
-- Evidence relationships.
-- Reproducibility.
-- Finding validation.
-- Audit history.
-
-Every important conclusion should be traceable to the observations that support it.
-
-A language model's interpretation must never be treated as equivalent to independently collected evidence.
-
-## 3.4 Memory Plane
-
-The Memory Plane gives the system continuity across research sessions.
-
-It stores:
-
-- Previous research experiences.
-- Verified technical knowledge.
-- Reusable research procedures.
-- Failed experiments.
-- Known limitations.
-- Historical target behavior.
-- Strategy performance.
-- Lessons learned from previous investigations.
-
-The Memory Plane must provide more than semantic document retrieval.
-
-It must help the agent understand what happened previously, why it happened, what was learned, and whether that knowledge remains applicable.
-
-## 3.5 Evolution Plane
-
-The Evolution Plane is responsible for recursive self-improvement.
-
-It identifies capability gaps, generates candidate strategies, evaluates their effectiveness, and manages strategy promotion and rollback.
-
-Its responsibilities include:
-
-- Capability gap detection.
-- Strategy generation.
-- Strategy versioning.
-- Independent benchmarking.
-- Regression testing.
-- Shadow evaluation.
-- Controlled deployment.
-- Strategy rollback.
-- Evolution history.
-
-The Evolution Plane must be independent enough to evaluate whether a proposed improvement actually works.
-
-A strategy cannot be considered better merely because the model claims that it is better.
-
----
-
-# 4. The Research Intelligence Core
-
-The most important architectural change is the transition from tool-oriented execution to research-oriented reasoning.
-
-A traditional system typically thinks in terms of:
-
-- Which scanner should run?
-- Which payload should be tested?
-- Which endpoint should be examined?
-- Which tool should be called next?
-
-A research-oriented agent should instead think in terms of:
-
-- What do we currently understand about this system?
-- What remains unknown?
-- Which assumptions have not been validated?
-- What security properties should hold?
-- What observations contradict those assumptions?
-- Which experiment would best distinguish competing explanations?
-- What evidence would be sufficient to establish a finding?
-- What have previous investigations already taught us?
-
-This requires several dedicated intelligence components.
-
-## 4.1 System Intelligence Engine
-
-The agent must construct a continuously updated understanding of the target environment.
-
-This understanding should include:
-
-### Infrastructure Knowledge
-
-- Domains and subdomains.
-- IP addresses.
-- Services and ports.
-- Network relationships.
-- Application infrastructure.
-- Reverse proxies.
-- CDN providers.
-- WAF components.
-- API gateways.
-- Load balancers.
-- External dependencies.
-
-### Application Knowledge
-
-- Web applications.
-- API endpoints.
-- Authentication mechanisms.
-- Authorization boundaries.
-- Session behavior.
-- Application workflows.
-- Data models.
-- Resource relationships.
-- Business operations.
-
-### Security Knowledge
-
-- Trust boundaries.
-- Identity relationships.
-- Access control rules.
-- Input validation behavior.
-- Data flow.
-- State transitions.
-- Security assumptions.
-- Observed anomalies.
-
-Each piece of knowledge must have a provenance record and a confidence classification.
-
-The system must distinguish between:
-
-- Directly observed facts.
-- Model-derived inferences.
-- Unverified hypotheses.
-- Independently verified conclusions.
-- Contradicted or outdated knowledge.
-
-This prevents the system from gradually turning its own assumptions into false facts.
-
-## 4.2 Hypothesis Engine
-
-The Hypothesis Engine transforms observations into research opportunities.
-
-For example, an agent may observe that two application roles receive different responses when accessing the same resource.
-
-Rather than immediately declaring an authorization vulnerability, it should generate several competing hypotheses:
-
-- The difference is caused by legitimate role-based permissions.
-- The difference is caused by an inconsistent authorization check.
-- The difference is caused by cached application state.
-- The difference is caused by an identity or session mismatch.
-- The difference is caused by an unrelated application condition.
-
-Each hypothesis should include:
-
-- A clear statement.
-- Supporting observations.
-- Contradicting observations.
-- Expected behavior.
-- Falsification conditions.
-- Confidence estimate.
-- Required evidence.
-- Risk classification.
-- Applicable authorization scope.
-
-Multiple hypotheses should remain active when the evidence is insufficient to distinguish them.
-
-This is a critical capability.
-
-A weak agent searches for evidence supporting its first assumption.
-
-A strong research agent actively searches for evidence that could prove its assumptions wrong.
-
-## 4.3 Experiment Planning Engine
-
-The Experiment Planning Engine converts hypotheses into controlled research experiments.
-
-Each experiment should define:
-
-- Research objective.
-- Hypothesis being evaluated.
-- Required observations.
-- Preconditions.
-- Allowed actions.
-- Expected outcomes.
-- Alternative explanations.
-- Risk level.
-- Resource budget.
-- Stopping conditions.
-- Evidence collection requirements.
-
-The objective is to maximize the information gained from each authorized experiment while minimizing unnecessary execution.
-
-A useful principle is:
-
-**Prefer experiments that distinguish between competing explanations over experiments that merely generate more data.**
-
-This can substantially improve research efficiency and reduce false positives.
-
----
-
-# 5. Edge Intelligence: Understanding WAF, CDN, and Intermediate Infrastructure
-
-Modern applications rarely expose their internal behavior directly.
-
-Requests may pass through multiple infrastructure layers before reaching the application.
-
-These layers can include:
-
-- Content Delivery Networks.
-- Web Application Firewalls.
-- Reverse proxies.
-- API gateways.
-- Load balancers.
-- Caching systems.
-- TLS termination services.
-- Identity-aware gateways.
-
-Traditional vulnerability scanners often treat these components as obstacles or classify their responses using simple rules.
-
-A more advanced research agent should understand them as part of the system being investigated.
-
-## 5.1 From Blocking Detection to Behavioral Understanding
-
-A response such as HTTP 403, 429, a challenge page, or a connection failure does not automatically explain what happened.
-
-The agent should investigate the observable behavior and distinguish among possible causes.
-
-For example:
-
-- Application-level authorization denial.
-- Edge-level security rejection.
-- Rate limiting.
-- Cache behavior.
-- Authentication failure.
-- Proxy routing differences.
-- Origin application errors.
-- Temporary infrastructure instability.
-
-The system should build a behavioral model of each relevant infrastructure layer.
-
-## 5.2 Edge Behavior Intelligence
-
-The Edge Intelligence Engine should support:
-
-1. Identification of observable edge infrastructure.
-2. Response classification.
-3. Cache behavior analysis.
-4. Request-processing difference analysis.
-5. Header and protocol behavior analysis.
-6. Correlation of edge and application observations.
-7. Detection of ambiguous or misleading responses.
-8. Historical behavior comparison.
-9. Controlled evaluation of defensive configurations.
-10. Evidence-backed conclusions.
-
-## 5.3 Learning from Defensive Responses
-
-A defensive response should become a learning opportunity rather than a dead end.
-
-The agent should record:
-
-- What was observed.
-- Which infrastructure layer may have generated the response.
-- Which explanations remain plausible.
-- Whether the behavior is reproducible.
-- What information is still missing.
-- Which safe, authorized experiment could resolve the uncertainty.
-
-For defensive testing, controlled environments should be used to evaluate rule effectiveness, configuration weaknesses, and differences between edge and application behavior.
-
-The system must not interpret its ability to evade a defensive control as permission to bypass that control on an unauthorized target.
-
-Its objective is to understand security behavior and identify authorized weaknesses, not to evade operational restrictions.
-
-## 5.4 Why This Matters
-
-A modern security research agent must understand the complete request-processing environment.
-
-Otherwise, it may:
-
-- Misclassify defensive responses as application vulnerabilities.
-- Miss application behavior hidden behind intermediate components.
-- Produce unreliable conclusions.
-- Confuse caching with authorization behavior.
-- Fail to identify infrastructure-related security weaknesses.
-
-Understanding the edge is therefore a core research capability, not merely a networking feature.
-
----
-
-# 6. Long-Term Memory: Giving the Agent a Persistent Research Identity
-
-A genuinely intelligent research system must not begin every task from zero.
-
-It should retain useful knowledge from every completed investigation.
-
-However, simply storing conversations or embedding every log into a vector database is insufficient.
-
-The system needs a structured, multi-layer memory architecture.
-
-## 6.1 Five Layers of Persistent Memory
-
-### Layer 1: Episodic Memory
-
-Stores individual research experiences.
-
-Examples:
-
-- Research objectives.
-- Task execution history.
-- Experiments.
-- Observations.
-- Tool usage.
-- Failures.
-- Findings.
-- Final conclusions.
-
-Purpose:
-
-Allow the agent to reconstruct previous investigations and understand the sequence of events.
-
-### Layer 2: Semantic Memory
-
-Stores reusable technical knowledge.
-
-Examples:
-
-- Verified application behavior.
-- Security principles.
-- Protocol characteristics.
-- Infrastructure behavior.
-- Vulnerability mechanisms.
-- Previously disproven explanations.
-
-Purpose:
-
-Provide reliable knowledge that can be reused across different investigations.
-
-### Layer 3: Procedural Memory
-
-Stores reusable research methods.
-
-Examples:
-
-- API authorization analysis.
-- Authentication workflow analysis.
-- Business logic investigation.
-- Protocol differential analysis.
-- Evidence validation.
-- Independent retesting procedures.
-
-Each procedure should contain:
-
-- Applicable conditions.
-- Required inputs.
-- Execution steps.
-- Expected outputs.
-- Risk restrictions.
-- Success criteria.
-- Known failure conditions.
-- Version.
-- Evaluation history.
-
-Purpose:
-
-Allow the agent to reuse methods rather than repeatedly reinventing them.
-
-### Layer 4: Meta-Cognitive Memory
-
-Stores knowledge about the agent's own capabilities and weaknesses.
-
-Examples:
-
-- Which research categories produce unreliable hypotheses.
-- Which experiment designs frequently generate ambiguous results.
-- Which models tend to overstate conclusions.
-- Which tools produce inconsistent observations.
-- Which memory retrieval methods frequently miss important evidence.
-
-Purpose:
-
-Enable the system to understand where it needs to improve.
-
-### Layer 5: Evolution Memory
-
-Stores the history of strategy evolution.
-
-Examples:
-
-- Original strategy versions.
-- Identified capability gaps.
-- Proposed improvements.
-- Benchmark results.
-- Regression results.
-- Accepted improvements.
-- Rejected improvements.
-- Rollbacks.
-- Reasons for each decision.
-
-Purpose:
-
-Preserve the history of the system's own development.
-
-## 6.2 Memory Retrieval Must Be Contextual
-
-When a new research task begins, the agent should retrieve relevant memories based on:
-
-- Research objective.
-- Target technology.
-- Application architecture.
-- Vulnerability category.
-- Historical observations.
-- Similar hypotheses.
-- Previous failed experiments.
-- Applicable procedures.
-- Known system limitations.
-
-Memory retrieval should not simply return the most semantically similar documents.
-
-It should also consider:
-
-- Evidence quality.
-- Time relevance.
-- Scope applicability.
-- Verification status.
-- Historical conflicts.
-- Knowledge expiration.
-
-## 6.3 Memory Must Be Correctable
-
-Persistent memory introduces a serious risk: incorrect knowledge can become increasingly influential over time.
-
-Therefore, memory must be versioned rather than overwritten.
-
-When new evidence contradicts an existing memory:
-
-1. Detect the conflict.
-2. Retrieve the original evidence.
-3. Evaluate both explanations.
-4. Determine whether the old knowledge remains valid.
-5. Create a new memory version.
-6. Preserve the historical version.
-7. Record why the knowledge changed.
-
-The agent must be able to remember that it was wrong.
-
-That capability is essential for genuine learning.
-
----
-
-# 7. Recursive Self-Improvement: The Evolution Engine
-
-RSI should be the defining capability of the next generation of vulnerability research agents.
-
-However, RSI must be implemented as a measurable engineering process rather than unrestricted self-modification.
-
-## 7.1 What Should the Agent Improve?
-
-The first generation of RSI should focus on research strategies.
-
-The agent should be able to improve:
-
-- Research planning.
-- Hypothesis generation.
-- Experiment selection.
-- Research prioritization.
-- Memory retrieval.
-- Context management.
-- Agent collaboration.
-- Tool selection.
-- Research resource allocation.
-- Evidence analysis procedures.
-
-The system should not autonomously modify its core security controls, authorization policies, execution isolation, or independent evaluation infrastructure.
-
-This separation allows meaningful self-improvement without allowing the research agent to redefine its own authority.
-
-## 7.2 The RSI Improvement Cycle
-
-The evolution process should follow a continuous cycle:
-
-### Step 1: Capability Gap Detection
-
-Analyze previous research results to identify weaknesses.
-
-Examples:
-
-- Low hypothesis validation rates.
-- Repeated false positives.
-- Poor experiment selection.
-- Ineffective memory retrieval.
-- Excessive resource consumption.
-- Weak performance on unfamiliar application architectures.
-
-### Step 2: Improvement Hypothesis
-
-Generate a specific explanation for the capability gap.
-
-Example:
-
-"The current research strategy spends too many resources on experiments that cannot distinguish between competing hypotheses."
-
-### Step 3: Candidate Strategy Generation
-
-Generate a new strategy version that addresses the identified weakness.
-
-A candidate should be represented as versioned configuration and research logic rather than an unrestricted modification to the production system.
-
-### Step 4: Isolated Evaluation
-
-Run the candidate in a separate evaluation environment.
-
-The candidate must not be able to modify:
-
-- The benchmark dataset.
-- The scoring rules.
-- The security policy.
-- The evaluation results.
-- The production strategy.
-
-### Step 5: Independent Benchmarking
-
-Compare the candidate with the previous strategy.
-
-Measure:
-
-- Research accuracy.
-- Hypothesis quality.
-- Verified discovery rate.
-- False positive rate.
-- Experiment efficiency.
-- Memory retrieval quality.
-- Resource consumption.
-- Generalization performance.
-
-### Step 6: Regression and Safety Evaluation
-
-A candidate must pass regression and security tests.
-
-A strategy that improves discovery performance while weakening authorization enforcement must be rejected.
-
-### Step 7: Shadow Deployment
-
-Run the candidate alongside the production strategy without allowing it to control production execution.
-
-Compare recommendations and predicted outcomes.
-
-### Step 8: Controlled Promotion
-
-After successful evaluation, require an authorized approval before promoting the candidate.
-
-### Step 9: Rollback
-
-If the promoted strategy performs poorly, automatically restore the previous known-good version.
-
-### Step 10: Evolution Memory
-
-Store the complete improvement history.
-
-Both successful and unsuccessful candidates must become reusable knowledge.
-
-## 7.3 RSI Architecture
-
-```mermaid
+This does not mean every unusual response is a vulnerability. An anomaly
+is a research lead. A security claim requires a defined impact, a valid
+threat model, and reproducible evidence.
+
+### 3.2 From agent count to research operators
+
+A large number of specialized agents does not automatically create
+intelligence. It can create duplicated context, coordination overhead,
+correlated errors, and false confidence.
+
+The architecture should define **research operators** as capabilities
+rather than permanent autonomous identities:
+
+-   Observe: collect and normalize authorized observations.
+-   Model: update the target's system and security model.
+-   Infer: generate candidate explanations.
+-   Challenge: search for counterexamples and alternative explanations.
+-   Design: specify discriminating experiments.
+-   Execute: request policy-approved execution through the existing
+    execution path.
+-   Verify: independently reproduce or falsify a claim.
+-   Learn: extract evidence-linked knowledge.
+-   Evaluate: measure strategy performance.
+-   Evolve: propose bounded strategy improvements.
+
+A single model may perform several operators. Multiple models should be
+used when they provide genuine independence or complementary
+capabilities. Parallel agents should be introduced only when evaluation
+demonstrates a benefit.
+
+### 3.3 From conversation history to evidence-linked memory
+
+Conversation transcripts are not a research memory system. They contain
+speculation, mistakes, duplicated content, and context that may no
+longer apply.
+
+The durable unit of memory should be a **claim** linked to evidence and
+scope:
+
+`Claim → Supporting Evidence → Counterevidence → Applicability → Confidence → Revision History`
+
+Every stored item should identify whether it is:
+
+-   An observed fact.
+-   An inference.
+-   A hypothesis.
+-   A verified finding.
+-   A reusable procedure.
+-   Negative knowledge.
+-   A capability assessment.
+-   A superseded or disputed claim.
+
+A memory item must never silently become a universal fact merely because
+it was repeated or retrieved frequently.
+
+### 3.4 From tool invocation to experiment design
+
+A tool call is an execution event. An experiment is a falsifiable
+research object.
+
+Every meaningful experiment should state:
+
+-   The question being investigated.
+-   The competing hypotheses.
+-   The preconditions and scope.
+-   The expected observations under each hypothesis.
+-   The permitted actions and constraints.
+-   The stopping conditions.
+-   The evidence to retain.
+-   The criteria for interpreting the result.
+
+This makes research reproducible, reviewable, comparable, and suitable
+for learning.
+
+### 3.5 From task completion to capability growth
+
+A completed task does not prove that the system learned. Capability
+growth must be measured on future tasks, preferably including held-out
+targets and scenarios that were not used to generate the strategy.
+
+The system must distinguish:
+
+-   Task success.
+-   Finding validity.
+-   Research-process quality.
+-   Knowledge retention.
+-   Knowledge transfer.
+-   Strategy generalization.
+-   Longitudinal capability improvement.
+
+------------------------------------------------------------------------
+
+## 4. Architectural Overview
+
+The platform retains five top-level planes. These planes define
+responsibilities and trust boundaries; they do not imply five separately
+deployed services.
+
+``` mermaid
+flowchart TB
+    CP[Control Plane<br/>Authorization · Scope · Policy · Scheduling]
+    subgraph RP[Research Plane]
+        RK[Research Kernel]
+        WM[Security World Model]
+        HC[Hypothesis Competition]
+        EI[Experiment Intelligence]
+        OD[Research Opportunity Discovery]
+        EDGE[Edge and Protocol Intelligence]
+        IV[Independent Verification]
+        RK --> WM
+        RK --> HC
+        RK --> EI
+        RK --> OD
+        RK --> EDGE
+        RK --> IV
+    end
+    EP[Evidence Plane<br/>Raw Observations · Provenance · Integrity]
+    MP[Memory Plane<br/>Claims · Procedures · Negative Knowledge]
+    EV[Evaluation and RSI Plane<br/>Capability Measurement · Strategy Evolution]
+    EX[Existing Execution Path<br/>Policy Gate · Egress Control · OS Sandbox]
+
+    CP --> RP
+    RP --> CP
+    CP --> EX
+    EX --> EP
+    RP --> EP
+    EP --> MP
+    MP --> RP
+    EP --> EV
+    MP --> EV
+    EV --> RP
+    EV --> CP
+```
+
+### 4.1 Control Plane
+
+The Control Plane is the authority for what the system may do.
+
+Responsibilities:
+
+-   Authorization and target scope.
+-   User, organization, and task identity.
+-   Policy evaluation.
+-   Resource and rate limits.
+-   Egress restrictions.
+-   Approval requirements.
+-   Execution admission and cancellation.
+-   Audit events.
+-   Strategy promotion approval.
+
+The Control Plane must remain independent of model-generated research
+conclusions. A model may request an action; it cannot authorize that
+action.
+
+### 4.2 Research Plane
+
+The Research Plane contains the reasoning and experimentation
+capabilities:
+
+-   Security World Model.
+-   Hypothesis Competition.
+-   Experiment Intelligence.
+-   Research Opportunity Discovery.
+-   Edge and Protocol Intelligence.
+-   Independent Verification.
+-   Research Stopping Intelligence.
+
+The Research Plane produces structured research proposals and
+conclusions. It does not directly bypass the Control Plane.
+
+### 4.3 Evidence Plane
+
+The Evidence Plane preserves what actually happened.
+
+Responsibilities:
+
+-   Raw request and response observations where permitted.
+-   Protocol and application traces.
+-   Timestamps and execution context.
+-   Target and scope identifiers.
+-   Tool and strategy versions.
+-   Provenance and integrity metadata.
+-   Evidence-to-claim relationships.
+-   Reproduction records.
+-   Access and retention controls.
+
+Evidence must be distinguishable from model summaries. A summary is
+derived material and must link to the underlying observations.
+
+### 4.4 Memory Plane
+
+The Memory Plane converts evidence into reusable, qualified knowledge.
+
+Responsibilities:
+
+-   Evidence-linked claims.
+-   Episodic research records.
+-   Semantic security knowledge.
+-   Procedural research patterns.
+-   Meta-cognitive lessons.
+-   Evolution history.
+-   Contradiction and expiry handling.
+-   Context-aware retrieval.
+
+### 4.5 Evolution Plane
+
+The Evolution Plane measures and proposes improvements to research
+strategy.
+
+Responsibilities:
+
+-   Capability gap detection.
+-   Strategy candidate generation.
+-   Offline evaluation.
+-   Held-out benchmark evaluation.
+-   Shadow evaluation.
+-   Longitudinal measurement.
+-   Promotion proposals.
+-   Rollback and regression tracking.
+
+The Evolution Plane must not modify the execution engine, authorization
+logic, sandbox, egress enforcement, or independent evaluation
+infrastructure.
+
+### 4.6 Evaluation is a cross-cutting trust function
+
+Evaluation should be logically independent even if it is initially
+implemented inside the existing application.
+
+The system being evaluated must not control the ground truth, alter
+benchmark labels, select only favorable cases, or approve its own
+promotion. Evaluation datasets, scoring logic, and safety checks require
+separate ownership and auditability.
+
+------------------------------------------------------------------------
+
+## 5. The Research Kernel
+
+The Research Kernel is the central capability layer. It turns
+observations into disciplined research.
+
+### 5.1 Core research cycle
+
+``` mermaid
 flowchart TD
-    A["Research History"] --> B["Capability Gap Detection"]
-    B --> C["Improvement Hypothesis"]
-    C --> D["Candidate Strategy Generation"]
-    D --> E["Isolated Evaluation"]
-    E --> F["Independent Benchmark"]
-    F --> G{"Improvement Proven?"}
-    G -->|No| H["Reject Candidate"]
-    H --> I["Save Failure Memory"]
-    I --> B
-    G -->|Yes| J["Regression and Safety Tests"]
-    J --> K{"All Gates Passed?"}
-    K -->|No| H
-    K -->|Yes| L["Shadow Deployment"]
-    L --> M["Canary Evaluation"]
-    M --> N{"Stable?"}
-    N -->|No| O["Rollback"]
-    O --> I
-    N -->|Yes| P["Human Approval"]
-    P --> Q["Promote Strategy"]
-    Q --> A
+    A[Understand the target] --> B[Identify an invariant or uncertainty]
+    B --> C[Generate competing hypotheses]
+    C --> D[Find the most discriminating safe experiment]
+    D --> E{Control Plane approval}
+    E -->|Approved| F[Execute through the existing isolated path]
+    E -->|Rejected or incomplete| G[Revise, defer, or stop]
+    F --> H[Capture raw evidence]
+    H --> I[Independent analysis and verification]
+    I --> J{Conclusion}
+    J -->|Supported| K[Create or update a qualified claim]
+    J -->|Falsified| L[Record negative knowledge]
+    J -->|Inconclusive| M[Record uncertainty and missing evidence]
+    K --> N[Evaluate capability impact]
+    L --> N
+    M --> N
+    N --> O[Update strategy only through governed RSI]
 ```
 
-## 7.4 The Difference Between Self-Modification and Self-Improvement
-
-These concepts should not be confused.
-
-Self-modification means the system changes its own implementation.
-
-Self-improvement means the system demonstrates measurable improvement in its capabilities.
-
-A system can improve significantly without modifying its core source code.
-
-For example, it may become better by:
-
-- Selecting more informative experiments.
-- Retrieving more relevant historical knowledge.
-- Identifying incorrect assumptions earlier.
-- Allocating research resources more effectively.
-- Recognizing when evidence is insufficient.
-- Choosing better verification methods.
-
-For the first generation, strategy-level RSI provides a more practical and measurable path toward autonomous improvement.
-
----
-
-# 8. Multi-Agent Research Architecture
-
-A sophisticated research system should use specialized agents with clearly defined responsibilities.
-
-However, adding more agents does not automatically increase intelligence.
-
-Agent specialization must be supported by shared data structures, clear interfaces, and independent evaluation.
-
-## 8.1 Recommended Agent Roles
-
-| Agent | Primary Responsibility |
-|---|---|
-| Lead Researcher | Coordinates the overall investigation |
-| System Analyst | Builds and updates system understanding |
-| Hypothesis Researcher | Generates competing research hypotheses |
-| Experiment Planner | Designs discriminating experiments |
-| Edge Analyst | Studies observable CDN, WAF, and proxy behavior |
-| Protocol Analyst | Analyzes protocol and parsing differences |
-| Business Logic Analyst | Studies application workflows and state transitions |
-| Evidence Analyst | Evaluates evidence quality and provenance |
-| Adversarial Critic | Searches for alternative explanations and counterevidence |
-| Independent Retester | Independently validates proposed findings |
-| Memory Curator | Extracts and maintains long-term knowledge |
-| RSI Researcher | Generates candidate strategy improvements |
-| RSI Evaluator | Independently measures candidate performance |
-
-## 8.2 Agent Collaboration Principles
-
-All agents should communicate through structured research objects.
-
-They should not depend on unrestricted conversation sharing.
-
-Each agent should have:
-
-- A defined objective.
-- Explicit input requirements.
-- Structured output.
-- A restricted permission set.
-- A measurable completion condition.
-- An auditable execution history.
-
-The agent that proposes a finding should not be the sole authority that validates it.
-
-The agent that proposes a strategy improvement should not be the sole authority that approves it.
-
-The independent evaluator must be able to reject the conclusions of other agents.
-
----
-
-# 9. Evidence-Driven Vulnerability Discovery
-
-A next-generation system must optimize for verified findings rather than raw vulnerability candidates.
-
-The distinction is important.
-
-A scanner may generate thousands of alerts.
-
-An AI agent may generate hundreds of plausible vulnerability hypotheses.
-
-Neither outcome demonstrates meaningful security research capability.
-
-The system must establish whether the claimed issue is real.
-
-## 9.1 Evidence Lifecycle
-
-Every research observation should move through a structured lifecycle:
-
-1. Observation.
-2. Initial interpretation.
-3. Hypothesis generation.
-4. Experiment design.
-5. Authorized validation.
-6. Evidence collection.
-7. Counterevidence analysis.
-8. Independent review.
-9. Final classification.
-10. Memory persistence.
-
-## 9.2 Evidence Provenance
-
-Each evidence object should contain:
-
-- Unique evidence identifier.
-- Research task identifier.
-- Experiment identifier.
-- Hypothesis identifier.
-- Target and authorization scope.
-- Worker identity.
-- Tool identity.
-- Capture timestamp.
-- Original content hash.
-- Storage location.
-- Provenance metadata.
-- Integrity verification status.
-
-High-value evidence should support append-only audit records and signed integrity manifests.
-
-Cryptographic hashes can help detect subsequent changes, but they cannot independently prove that an original observation was truthful.
-
-Trustworthiness also depends on the collection process, identity, execution environment, and original source.
-
-## 9.3 Finding Validation
-
-A finding should not be accepted merely because a model assigns it a high confidence score.
-
-Validation should consider:
-
-- Whether the observation is reproducible.
-- Whether the behavior is within the authorized scope.
-- Whether alternative explanations have been excluded.
-- Whether the evidence is sufficient.
-- Whether the impact is demonstrated.
-- Whether independent verification is available.
-- Whether multiple observations are genuinely independent.
-- Whether the conclusion is supported by the original evidence.
-
-A finding should remain provisional when the available evidence is insufficient.
-
----
-
-# 10. Guarded Autonomy and Execution Governance
-
-A system capable of autonomous research must not be confused with a system that has unrestricted authority to execute arbitrary actions.
-
-The correct architecture separates reasoning from execution.
-
-## 10.1 Three Levels of Autonomy
-
-### Level 1: Autonomous Research
-
-The agent can independently:
-
-- Analyze available information.
-- Generate hypotheses.
-- Retrieve memory.
-- Propose experiments.
-- Rank research opportunities.
-- Analyze evidence.
-- Recommend next steps.
-
-### Level 2: Policy-Controlled Execution
-
-The agent can execute only actions that have passed an independent policy evaluation.
-
-The policy engine evaluates:
-
-- Target identity.
-- Authorization scope.
-- Allowed methods.
-- Execution risk.
-- Resource limits.
-- Time restrictions.
-- Required approvals.
-
-### Level 3: Human-Controlled Decisions
-
-Human approval is required for:
-
-- High-risk experiments.
-- State-changing operations.
-- Sensitive credential use.
-- Changes to authorization scope.
-- Deployment of new execution tools.
-- Promotion of new production strategies.
-
-## 10.2 Risk Classification
-
-| Risk Level | Category | Default Policy |
-|---|---|---|
-| R0 | Passive analysis and historical data processing | Autonomous |
-| R1 | Low-impact, explicitly authorized read-only validation | Policy-controlled |
-| R2 | Potentially state-changing or resource-intensive testing | Human approval |
-| R3 | High-risk or potentially disruptive testing | Prohibited by default; separate authorization required |
-| R4 | Actions outside authorization | Blocked |
-
-Risk classification must be determined by the independent policy engine.
-
-An AI agent cannot lower an action's risk classification by describing it differently.
-
-## 10.3 Execution Isolation
-
-Every external execution tool should operate within an isolated environment.
-
-Required controls include:
-
-- Least-privilege execution.
-- Restricted network access.
-- CPU and memory limits.
-- Execution time limits.
-- Process limits.
-- Filesystem isolation.
-- Credential isolation.
-- Temporary workspace cleanup.
-- Auditable execution records.
-- Independent termination capability.
-
-The central controller must be able to stop an execution independently of the agent.
-
----
-
-# 11. Local-First Deployment Architecture
-
-A persistent research intelligence system should be able to operate independently of cloud services.
-
-Local-first deployment provides several advantages:
-
-- Research data remains under local control.
-- Long-term memory does not depend on external services.
-- Evidence storage remains locally accessible.
-- Model selection remains flexible.
-- Offline analysis remains possible.
-- Operational costs become more predictable.
-- Research continuity is less dependent on third-party availability.
-
-## 11.1 Recommended Technology Architecture
-
-| Component | Recommended Technology |
-|---|---|
-| Core Backend | Go |
-| Research and Agent Layer | Go or Python |
-| Primary Database | PostgreSQL |
-| Vector Search | pgvector |
-| Evidence Storage | Local content-addressed storage |
-| Event Processing | Transactional Outbox with a suitable local event system |
-| Model Runtime | Pluggable local inference runtime |
-| Worker Isolation | Containers or operating-system isolation |
-| Metrics | Prometheus-compatible instrumentation |
-| Logging | Structured local logs |
-| User Interface | Web-based research console |
-
-The architecture should begin as a modular monolith with independent workers.
-
-It should not be divided into numerous microservices before real operational requirements justify that complexity.
-
-## 11.2 Model Independence
-
-The system should provide a unified model provider interface.
-
-```text
-ModelProvider
-    ├── Generate
-    ├── Stream
-    ├── Embed
-    ├── TokenCount
-    ├── HealthCheck
-    └── ModelMetadata
+### 5.2 Security World Model
+
+The Security World Model is a time-aware representation of what the
+system believes about a target.
+
+It should cover:
+
+1.  Infrastructure: hosts, services, network-facing components, and
+    observed dependencies.
+2.  Application: routes, interfaces, workflows, and application
+    components.
+3.  Identity: principals, sessions, authentication mechanisms, and
+    identity transitions.
+4.  Authorization: roles, permissions, ownership relationships, and
+    enforcement points.
+5.  Business: objects, workflows, invariants, and state transitions.
+6.  Trust: boundaries, proxies, gateways, and sources of trusted
+    context.
+7.  Protocol: observed protocol behavior and interpretation differences.
+8.  Data: data classes, ownership, isolation, and observable flows.
+9.  Security: controls, assumptions, and known limitations.
+10. Temporal: expiration, revocation, asynchronous processing, and
+    time-dependent behavior.
+
+Each model element should include:
+
+-   Stable identifier.
+-   Description.
+-   Source evidence references.
+-   Classification: observed, inferred, hypothesized, or externally
+    supplied.
+-   Confidence and confidence rationale.
+-   First-seen and last-validated timestamps.
+-   Applicable target and environment.
+-   Known contradictions.
+-   Expiration or revalidation policy.
+
+The model must support partial knowledge. Unknown fields should remain
+unknown rather than being filled by plausible model-generated guesses.
+
+### 5.3 Hypothesis Competition
+
+For an unexplained observation, the system should generate multiple
+plausible explanations before selecting an experiment.
+
+Example: a user receives an unexpected object response.
+
+Potential explanations may include:
+
+-   The object is intentionally public.
+-   The session belongs to a different principal than expected.
+-   The application uses a cached response.
+-   A gateway or edge layer serves a previously authorized
+    representation.
+-   The object identifier maps to a different resource than assumed.
+-   An authorization decision is inconsistent across interfaces.
+
+The system should record what each hypothesis predicts, what evidence
+supports it, what evidence contradicts it, and what experiment would
+best distinguish it.
+
+A useful hypothesis record contains:
+
+-   Hypothesis statement.
+-   Preconditions.
+-   Predicted observations.
+-   Supporting evidence.
+-   Counterevidence.
+-   Alternative explanations.
+-   Confidence and rationale.
+-   Discriminating experiment.
+-   Status: active, supported, weakened, falsified, or unresolved.
+
+Model agreement must not be treated as independent evidence when the
+models share training data, prompts, tools, or assumptions.
+
+### 5.4 Experiment Intelligence
+
+Experiment Intelligence selects experiments for information value,
+safety, cost, and interpretability.
+
+A conceptual utility function is:
+
+\[ U(e) = `\frac{IG(e)\times I(e)\times V(e)}`{=tex}
+{C(e)+`\lambda `{=tex}R(e)} \]
+
+Where:
+
+-   (IG(e)): expected information gain.
+-   (I(e)): security importance of the question.
+-   (V(e)): likelihood that the result can be interpreted and
+    independently validated.
+-   (C(e)): execution and analysis cost.
+-   (R(e)): operational and policy risk.
+-   (`\lambda`{=tex}): risk sensitivity.
+
+This is a decision aid, not an authorization mechanism. A high utility
+score never overrides policy or scope.
+
+The system should prefer the smallest safe experiment that distinguishes
+competing explanations. It should avoid redundant experiments when the
+expected information gain is low.
+
+### 5.5 Experiment Specification
+
+A research proposal should be represented as a versioned,
+machine-readable object. An illustrative schema is:
+
+``` yaml
+experiment:
+  id: exp-<generated-id>
+  version: 1
+  research_question: "Does the observed behavior contradict the stated authorization invariant?"
+  target_scope:
+    authorization_reference: "<approved-scope-reference>"
+    assets: ["<in-scope-asset-reference>"]
+  invariant:
+    id: "<invariant-id>"
+    statement: "<expected-security-property>"
+  hypotheses:
+    - id: H1
+      statement: "<first plausible explanation>"
+      predicted_observations: ["<observable prediction>"]
+    - id: H2
+      statement: "<alternative explanation>"
+      predicted_observations: ["<different observable prediction>"]
+  preconditions:
+    - "<required test identity or controlled state>"
+  observation_requirements:
+    - "<evidence needed to interpret the result>"
+  permitted_actions:
+    - "<policy-approved action class>"
+  constraints:
+    rate_limit: "<approved-limit-reference>"
+    data_handling: "<approved-data-handling-policy>"
+    side_effect_policy: "<approved-side-effect-policy>"
+  evaluation:
+    supports:
+      H1: ["<observable condition>"]
+      H2: ["<observable condition>"]
+    falsifies:
+      H1: ["<observable condition>"]
+  stopping_conditions:
+    - "<stop condition>"
+  expected_outputs:
+    - raw_observation_refs
+    - execution_metadata
+    - interpretation
+    - counterevidence
 ```
 
-Different models may be assigned to different research functions.
-
-Model selection should consider:
-
-- Reasoning quality.
-- Structured output reliability.
-- Context capacity.
-- Latency.
-- Parallel request capacity.
-- Local memory requirements.
-- Hardware utilization.
-- Task-specific evaluation results.
-
-Changing the model should not require changing the research database, memory model, or evidence format.
-
----
+The schema is illustrative. Its fields must be mapped to the project's
+actual data model and policy interfaces before implementation.
 
-# 12. Database and Knowledge Architecture
+The executor should accept only proposals admitted by the existing
+Control Plane. It should not interpret free-form model text as
+executable authority.
 
-The database should represent the research process rather than simply store tool outputs.
+### 5.6 Research Stopping Intelligence
 
-Recommended domain groups include:
+The system must know when not to continue.
 
-## Identity and Governance
+Every research thread should reach one of the following states:
 
-- Users.
-- Roles.
-- Permissions.
-- Authorization scopes.
-- Scope assets.
-- Policy versions.
-- Approval records.
+-   **Supported:** evidence supports the hypothesis to the required
+    standard.
+-   **Falsified:** evidence contradicts the hypothesis.
+-   **Inconclusive:** evidence is insufficient or ambiguous.
+-   **Blocked:** required authorization, preconditions, or resources are
+    unavailable.
+-   **Deferred:** the question remains valuable but is not currently the
+    best use of resources.
+-   **Out of scope:** the question cannot be pursued under current
+    authorization.
 
-## Research
+Stopping conditions should include safety limits, repeated
+low-information outcomes, exhausted discriminating experiments, resource
+budgets, and missing prerequisites.
 
-- Research projects.
-- Research tasks.
-- Research questions.
-- Research plans.
-- Hypotheses.
-- Experiments.
-- Experiment steps.
-- Experiment results.
-- Worker runs.
+------------------------------------------------------------------------
 
-## System Intelligence
+## 6. Research Discovery Beyond Known Vulnerability Classes
 
-- Assets.
-- Endpoints.
-- Services.
-- Identities.
-- Resources.
-- Business processes.
-- Dependencies.
-- Trust boundaries.
-- Observed behaviors.
+The system should retain established vulnerability taxonomies for
+reporting and coverage, while using broader research methods to discover
+unexpected security behavior.
 
-## Evidence
+### 6.1 Differential Behavior Research
 
-- Evidence objects.
-- Evidence metadata.
-- Evidence relationships.
-- Integrity checks.
-- Signatures.
-- Audit events.
-- Findings.
-- Finding reviews.
+Compare behavior across controlled dimensions:
 
-## Memory
+-   Different authorized identities.
+-   Different permission levels.
+-   Different object ownership states.
+-   Different workflow states.
+-   Different supported interfaces.
+-   Different sessions or authentication contexts.
+-   Different documented protocol paths.
 
-- Memories.
-- Memory versions.
-- Memory sources.
-- Memory relationships.
-- Memory conflicts.
-- Retrieval records.
-- Feedback records.
+The system must control confounding variables and record the exact
+dimensions that changed.
 
-## Evolution
+### 6.2 Metamorphic Research
 
-- Capability profiles.
-- Capability gaps.
-- Strategy candidates.
-- Strategy versions.
-- Benchmark suites.
-- Benchmark runs.
-- Strategy promotions.
-- Rollback records.
+Metamorphic testing is useful when a complete oracle is unavailable. It
+tests whether a transformation that should preserve a property instead
+changes an outcome unexpectedly.
 
-## 12.1 Data Integrity
+Examples of abstract transformations include:
 
-All critical state changes should be transactional.
+-   Repeating an operation that should be idempotent.
+-   Changing a non-security-relevant presentation field.
+-   Performing equivalent actions through documented interfaces.
+-   Reordering independent workflow steps where the business rules
+    permit it.
 
-The system should support:
+A metamorphic relation is not automatically valid. Each relation needs
+an explicit precondition and a justification derived from documentation,
+observed behavior, or a controlled test environment.
 
-- Idempotent task operations.
-- Worker leases.
-- Heartbeats.
-- Crash recovery.
-- Versioned state transitions.
-- Duplicate event detection.
-- Retry handling.
-- Dead-letter processing.
-- Consistent audit records.
+### 6.3 State-Transition Research
 
-It should not assume that a message queue provides business-level exactly-once execution.
+Many important security defects occur across sequences rather than
+isolated requests.
 
-Reliable processing should be built around at-least-once delivery, idempotent consumers, and explicit state management.
+Model workflows as state machines:
 
----
+-   State.
+-   Allowed transition.
+-   Actor.
+-   Preconditions.
+-   Side effects.
+-   Resulting state.
+-   Invariants preserved by the transition.
 
-# 13. Capability Evaluation: How Do We Know the Agent Is Improving?
+Research should focus on whether the observed transitions preserve
+identity, authorization, ownership, integrity, and business constraints.
 
-RSI without independent evaluation becomes self-reinforcing speculation.
+### 6.4 Edge and Protocol Intelligence
 
-The system needs a benchmark architecture that measures actual research capability.
+Modern application behavior is shaped by gateways, reverse proxies,
+CDNs, caches, load balancers, API gateways, and protocol translation
+layers.
 
-## 13.1 Six Evaluation Domains
+The system should correlate observations across layers where evidence is
+available:
+
+-   Response attribution: which layer most plausibly produced an
+    observation?
+-   Cache behavior: is a response fresh, shared, or state-dependent?
+-   Protocol consistency: do layers interpret the same request
+    consistently?
+-   Application-edge correlation: do application and edge observations
+    agree?
+-   Temporal drift: does behavior change across time or configuration
+    windows?
+-   Defensive configuration assessment: are documented protections
+    applied consistently?
+
+The purpose is to understand and validate security properties, not to
+pursue indiscriminate defensive-control bypass.
+
+------------------------------------------------------------------------
+
+## 7. Evidence Architecture
+
+Evidence quality determines the maximum quality of any research
+conclusion.
+
+### 7.1 Evidence classes
+
+Separate at least these classes:
+
+1.  **Raw evidence:** original observations and artifacts.
+2.  **Normalized evidence:** parsed and normalized representations.
+3.  **Derived evidence:** comparisons, correlations, and computed
+    features.
+4.  **Interpretation:** model or analyst explanation.
+5.  **Claim:** a proposition supported or contradicted by evidence.
+6.  **Verification record:** independent reproduction or falsification
+    result.
 
-| Domain | Evaluation Objective |
-|---|---|
-| System Understanding | Can the agent construct an accurate system model? |
-| Hypothesis Quality | Can it generate useful and falsifiable hypotheses? |
-| Experiment Quality | Can it design experiments that distinguish competing explanations? |
-| Evidence Quality | Can it produce reliable, reproducible conclusions? |
-| Memory Quality | Can it retrieve and correctly apply previous knowledge? |
-| Strategy Evolution | Can it demonstrate measurable improvement across independent evaluations? |
+Never overwrite raw evidence with a normalized or summarized
+representation.
 
-## 13.2 Important Metrics
+### 7.2 Provenance requirements
 
-### Research Quality
+Each evidence record should capture, where applicable:
 
-- Hypothesis validation rate.
-- Verified finding rate.
-- False positive rate.
-- Evidence completeness.
-- Independent reproduction rate.
+-   Evidence identifier.
+-   Parent task and research-run identifiers.
+-   Target and authorization reference.
+-   Collection timestamp.
+-   Tool, tool version, and configuration.
+-   Strategy version.
+-   Execution environment.
+-   Relevant identity and test-state references, without storing secrets
+    unnecessarily.
+-   Raw artifact location or content reference.
+-   Integrity digest.
+-   Redaction and data-handling status.
+-   Relationships to other evidence.
+-   Collection and transformation history.
 
-### Research Efficiency
+Integrity hashes help detect accidental modification but do not by
+themselves prove authenticity. Stronger assurance may require signed
+manifests, protected keys, append-only audit records, and controlled
+access.
 
-- Cost per verified finding.
-- Experiments per verified finding.
-- Time to useful evidence.
-- Resource consumption per task.
-- Information gained per experiment.
+### 7.3 Claim-evidence graph
 
-### Memory Quality
+Represent research conclusions as a graph:
 
-- Relevant memory recall.
-- Historical knowledge reuse.
-- Memory conflict detection.
-- Outdated knowledge detection.
-- Successful cross-task knowledge transfer.
+-   Claims are nodes.
+-   Evidence supports or contradicts claims.
+-   Experiments test hypotheses.
+-   Hypotheses explain observations.
+-   Procedures describe how evidence was collected.
+-   Revisions preserve how a claim changed over time.
 
-### Evolution Quality
+The graph should make it possible to answer:
 
-- Strategy improvement rate.
-- Benchmark generalization.
-- Regression frequency.
-- Improvement reproducibility.
-- Safety regression rate.
+-   Why does the system believe this?
+-   Which observations support it?
+-   What contradicts it?
+-   Under what conditions does it apply?
+-   When was it last validated?
+-   What would invalidate it?
 
-### Calibration
+### 7.4 Finding quality gates
 
-The agent should learn whether its confidence estimates correspond to actual outcomes.
+A candidate finding should not be promoted solely because a model labels
+it high severity.
 
-Calibration should be evaluated using appropriate metrics, such as:
+A finding-quality gate should assess:
 
-- Brier score.
-- Expected calibration error.
-- Reliability diagrams.
+-   Clear affected asset and authorization context.
+-   Explicit security invariant or policy violated.
+-   Reproducible steps within the approved scope.
+-   Raw evidence sufficient for independent review.
+-   Demonstrated security impact.
+-   Alternative explanations considered.
+-   Counterevidence addressed.
+-   Duplicate and known-issue checks.
+-   Confidence calibrated to evidence.
+-   Safe reproduction and disclosure handling.
 
-Confidence must not be treated as proof.
+The final severity assessment should be separated from the model's
+initial hypothesis score.
 
-## 13.3 Independent Evaluation Data
+------------------------------------------------------------------------
 
-Benchmark datasets should be separated into:
+## 8. Memory and Knowledge Compounding
 
-- Development data.
-- Validation data.
-- Held-out evaluation data.
-- Regression data.
-- Negative examples.
-- Previously falsified hypotheses.
+### 8.1 Five memory layers
 
-The strategy being evaluated must not be able to modify the hidden evaluation data or scoring criteria.
+  -----------------------------------------------------------------------
+  Layer                   Purpose                 Example
+  ----------------------- ----------------------- -----------------------
+  Episodic                Preserve what happened  Observation, sequence,
+                          in a research run       result, context
 
----
+  Semantic                Preserve qualified      A verified property of
+                          knowledge               a protocol or system
+                                                  pattern
 
-# 14. The User Interface: From Scanner Dashboard to Research Intelligence Center
+  Procedural              Preserve reusable       A validated experiment
+                          research methods        design
 
-The user interface should reflect the system's new identity.
+  Meta-cognitive          Preserve lessons about  A recurring source of
+                          reasoning quality       false positives
 
-It should not be limited to scan histories and vulnerability reports.
+  Evolution               Preserve strategy       Candidate version,
+                          history and evaluation  benchmark results,
+                                                  promotion decision
+  -----------------------------------------------------------------------
 
-Recommended workspaces:
+### 8.2 Knowledge item lifecycle
 
-## 14.1 Research Workspace
+Every durable knowledge item should move through an explicit lifecycle:
 
-Displays:
+`Proposed → Evidence-linked → Reviewed → Validated → Applicable within scope → Revalidated or expired`
 
-- Current research objectives.
-- Active hypotheses.
-- Planned experiments.
-- Running tasks.
-- Research progress.
-- Current blockers.
-- Recommended next steps.
+A claim may also become:
 
-## 14.2 System Intelligence
+`Disputed`, `Superseded`, `Falsified`, or `Withdrawn`.
 
-Displays:
+Do not delete the history of a correction. Preserve the revision chain
+so the system can learn from prior mistakes.
 
-- Asset relationships.
-- API structures.
-- Service dependencies.
-- Identity relationships.
-- Business workflows.
-- Trust boundaries.
-- Confidence and validation status.
+### 8.3 Negative knowledge
 
-## 14.3 Hypothesis Lab
-
-Displays:
-
-- Competing hypotheses.
-- Supporting evidence.
-- Contradicting evidence.
-- Validation status.
-- Experiment requirements.
-- Confidence history.
-
-## 14.4 Evidence Explorer
-
-Displays:
-
-- Original observations.
-- Requests and responses.
-- Evidence hashes.
-- Provenance.
-- Experiment relationships.
-- Integrity status.
-- Reproduction history.
-
-## 14.5 Memory Center
-
-Displays:
-
-- Episodic memory.
-- Semantic knowledge.
-- Reusable procedures.
-- Failure experiences.
-- Memory conflicts.
-- Knowledge versions.
-- Historical research.
-
-## 14.6 Edge Intelligence
-
-Displays:
-
-- Identified edge components.
-- Observed response behavior.
-- Cache behavior.
-- Defensive responses.
-- Application and edge observations.
-- Authorized test results.
-
-## 14.7 RSI Evolution Center
-
-Displays:
-
-- Capability profiles.
-- Detected weaknesses.
-- Candidate strategies.
-- Benchmark results.
-- Regression results.
-- Promotion history.
-- Rollback history.
-
-## 14.8 Governance Center
-
-Displays:
-
-- Authorization scopes.
-- Active policies.
-- Pending approvals.
-- Worker status.
-- Execution history.
-- Resource utilization.
-- Emergency shutdown controls.
-
----
-
-# 15. Implementation Roadmap
-
-The transition should be gradual.
-
-Rebuilding the entire system immediately would introduce unnecessary engineering risk and could destroy valuable existing functionality.
-
-The recommended approach is to establish a verified baseline and evolve the architecture incrementally.
-
-## Phase 0: Existing System Assessment
-
-Objective:
-
-Understand what is actually implemented before deciding what must change.
-
-Tasks:
-
-1. Inspect the complete source code.
-2. Identify application entry points.
-3. Map existing modules.
-4. Inspect database schemas.
-5. Trace task execution paths.
-6. Examine worker lifecycle management.
-7. Review authorization enforcement.
-8. Trace external tool execution.
-9. Inspect evidence collection and storage.
-10. Review existing memory capabilities.
-11. Evaluate existing RSI mechanisms.
-12. Review test coverage and test quality.
-
-Deliverables:
-
-- Current Architecture Assessment.
-- Source Code Audit.
-- Module Dependency Map.
-- Implementation Gap Analysis.
-- Migration Strategy.
-
-Acceptance criteria:
-
-Every important conclusion must be supported by source paths, symbols, execution flows, and relevant test evidence.
-
-Design documentation alone is insufficient to establish implementation status.
-
-## Phase 1: Trusted Execution Infrastructure
-
-Objective:
-
-Make autonomous research reliable and controllable.
-
-Tasks:
-
-1. Standardize research task states.
-2. Implement worker leases and heartbeats.
-3. Implement recovery and idempotency.
-4. Verify tenant isolation.
-5. Strengthen authorization enforcement.
-6. Integrate execution isolation.
-7. Improve evidence provenance.
-8. Implement integrity verification.
-9. Establish independent review.
-10. Introduce auditable state transitions.
-
-Acceptance criteria:
-
-- Interrupted tasks can recover safely.
-- Cross-tenant access is prevented.
-- External execution passes through policy enforcement.
-- Evidence can be traced to its source.
-- High-risk actions can be independently blocked.
-
-## Phase 2: Research and Experiment Framework
-
-Objective:
-
-Transform tool execution into structured security research.
-
-Tasks:
-
-1. Research Question model.
-2. Hypothesis model.
-3. Experiment model.
-4. Experiment Result model.
-5. Counterevidence model.
-6. Finding validation.
-7. Research timeline.
-8. Experiment budgeting.
-9. Competing hypotheses.
-10. Reproducible experiments.
-
-Acceptance criteria:
-
-The system can represent a complete research lifecycle:
-
-Question → Hypothesis → Experiment → Evidence → Counterevidence → Conclusion.
-
-## Phase 3: Persistent Memory
-
-Objective:
-
-Give the agent long-term research continuity.
-
-Tasks:
-
-1. Implement five-layer memory.
-2. Implement memory extraction.
-3. Associate memories with evidence.
-4. Implement memory versioning.
-5. Detect conflicting knowledge.
-6. Build a temporal knowledge graph.
-7. Implement contextual retrieval.
-8. Preserve failure memories.
-9. Evaluate memory quality.
-
-Acceptance criteria:
-
-- New tasks can recall relevant previous investigations.
-- Every important memory has traceable sources.
-- Falsified knowledge is not presented as verified.
-- New evidence can correct outdated conclusions.
-
-## Phase 4: Advanced Research Intelligence
-
-Objective:
-
-Improve the ability to investigate unfamiliar systems.
-
-Tasks:
-
-1. System Intelligence Engine.
-2. Behavioral Anomaly Discovery.
-3. Hypothesis Engine.
-4. Experiment Planning Engine.
-5. Edge Intelligence Engine.
-6. Protocol Differential Analysis.
-7. Business Logic Research.
-8. Adversarial Critic.
-9. Independent Verification.
-
-Acceptance criteria:
-
-- The agent can identify research opportunities from system observations.
-- It can generate competing hypotheses.
-- It can design experiments with meaningful distinguishing power.
-- It can recognize cross-component behavioral differences.
-- It can actively investigate alternative explanations.
-
-## Phase 5: Strategy-Level RSI
-
-Objective:
-
-Establish controlled recursive self-improvement.
-
-Tasks:
-
-1. Capability Matrix.
-2. Capability Gap Detection.
-3. Candidate Strategy Registry.
-4. Independent Benchmark.
-5. Regression Testing.
-6. Shadow Evaluation.
-7. Canary Deployment.
-8. Human-approved Promotion.
-9. Automatic Rollback.
-10. Evolution Memory.
-
-Acceptance criteria:
-
-- The agent can identify weaknesses in its own research strategies.
-- It can generate candidate improvements.
-- Improvements can be evaluated independently.
-- Candidate strategies cannot modify security controls.
-- Strategy versions can be rolled back.
-- Failed improvements become reusable knowledge.
-
----
-
-# 16. Architectural Principles That Should Never Be Compromised
-
-The long-term success of this architecture depends on maintaining several fundamental principles.
-
-## Principle 1: Authorization Before Autonomy
-
-An agent must never expand its own authority.
-
-Discovering a new asset does not automatically authorize testing it.
-
-## Principle 2: Evidence Before Conclusions
-
-Model-generated reasoning is not evidence.
-
-Important findings must be supported by traceable observations.
-
-## Principle 3: Independent Evaluation Before Evolution
-
-A candidate strategy must not be allowed to judge its own success.
-
-## Principle 4: Memory Must Be Verifiable
-
-Every important memory must have provenance, applicability conditions, and a validation status.
-
-## Principle 5: Failures Must Be Preserved
-
-Failed experiments are valuable when their causes and limitations are understood.
-
-## Principle 6: Research and Execution Must Be Separated
-
-The agent can autonomously reason about an action without automatically receiving permission to execute it.
-
-## Principle 7: Improvement Must Be Measurable
-
-A more complicated agent is not necessarily a better agent.
-
-Every major improvement should demonstrate measurable gains.
-
-## Principle 8: Security Controls Must Remain Outside the RSI Boundary
-
-The Evolution Engine must not be able to rewrite the controls that govern its own authority.
-
----
-
-# 17. What Traditional Thinking Must Be Abandoned?
-
-The transition toward RSI requires abandoning several assumptions that have shaped traditional vulnerability mining.
-
-## Old Thinking 1: More Tools Mean Better Discovery
-
-A large tool collection does not guarantee meaningful research.
-
-The quality of experiment selection and interpretation often matters more than the number of available tools.
-
-**New Thinking:** Optimize for information value and verified discoveries, not tool count.
-
-## Old Thinking 2: More Payloads Mean Better Coverage
-
-Large payload collections may generate noise, redundant observations, and false positives.
-
-**New Thinking:** Build contextual research strategies that select experiments based on explicit hypotheses and expected outcomes.
-
-## Old Thinking 3: Every Task Starts from Zero
-
-Discarding previous research knowledge forces the system to repeat work and rediscover known limitations.
-
-**New Thinking:** Treat historical research as a persistent knowledge asset.
-
-## Old Thinking 4: A Successful Tool Execution Means Progress
-
-A command can execute successfully without producing useful security knowledge.
-
-**New Thinking:** Evaluate every experiment by what it teaches the system.
-
-## Old Thinking 5: A High Confidence Score Means a Valid Finding
-
-Language models can be confident and wrong.
-
-**New Thinking:** Confidence must be calibrated against independent evidence and reproducible outcomes.
-
-## Old Thinking 6: Self-Improvement Means Rewriting Code
-
-Unrestricted self-modification introduces substantial safety and reliability problems.
-
-**New Thinking:** Begin with measurable strategy evolution, independent evaluation, and controlled promotion.
-
-## Old Thinking 7: Defensive Infrastructure Is Merely an Obstacle
-
-CDNs, WAFs, gateways, and proxies are part of the observable security architecture.
-
-**New Thinking:** Understand their behavior, distinguish their responses from application behavior, and evaluate their security properties in authorized environments.
-
-## Old Thinking 8: The Number of Vulnerabilities Is the Only Success Metric
-
-A system that produces many low-quality findings may be less useful than one that produces fewer independently verified findings.
-
-**New Thinking:** Optimize for accuracy, reproducibility, research efficiency, and knowledge accumulation.
-
----
-
-# 18. Opportunities Beyond Traditional Vulnerability Mining
-
-Once the system has structured research, evidence, memory, and strategy evolution, several additional capabilities become possible.
-
-## 18.1 Cross-Task Knowledge Transfer
-
-The agent may discover that an experimental method used in one application architecture is also useful in another.
-
-This creates opportunities for knowledge transfer across:
-
-- Different frameworks.
-- Different API architectures.
-- Different authentication models.
-- Different infrastructure environments.
-- Different business workflows.
-
-Transfer must still be validated under the new conditions.
-
-## 18.2 Research Opportunity Discovery
-
-The agent should not only execute predefined research objectives.
-
-It should identify unresolved questions from available evidence.
+Negative knowledge is a first-class asset when it is specific and
+evidence-backed.
 
 Examples:
 
-- An unexplained difference between application roles.
-- An inconsistent state transition.
-- A dependency relationship that has not been validated.
-- A security assumption that lacks evidence.
-- A historical behavior that has changed.
-- A recurring anomaly across multiple components.
+-   A hypothesis was falsified under a defined set of preconditions.
+-   A response difference was caused by a known cache condition.
+-   A test was non-discriminating and should not be repeated unchanged.
+-   A behavior was not reproducible in a defined environment.
+-   A procedure generated false positives under a known condition.
 
-These opportunities should be ranked by information value, relevance, risk, and authorization.
+Negative knowledge must include scope. "This does not work" is too
+broad. "This hypothesis was not supported under these recorded
+conditions" is useful.
 
-## 18.3 Negative Knowledge Accumulation
+### 8.4 Retrieval policy
 
-A mature research system should know not only what works, but also what does not work.
+Memory retrieval should consider:
 
-Negative knowledge may include:
+-   Semantic relevance.
+-   Target and environment similarity.
+-   Identity and workflow context.
+-   Evidence quality.
+-   Claim status.
+-   Last validation time.
+-   Known contradictions.
+-   Applicability boundaries.
 
-- Previously disproven hypotheses.
-- Unreliable testing assumptions.
-- Misleading response patterns.
-- Tool limitations.
-- Known sources of false positives.
-- Methods that do not generalize.
+Retrieval should return both supporting and conflicting knowledge. It
+should not return only the most semantically similar positive result.
 
-This reduces repeated mistakes and improves future experiment selection.
+### 8.5 Cross-target transfer
 
-## 18.4 Research Strategy Generalization
+A lesson from one target must not be copied as a fact about another
+target.
 
-The system should learn abstract research patterns rather than memorizing only individual successful cases.
+Use a transfer sequence:
 
-For example, it may learn a general method for identifying inconsistent state transitions.
+1.  Extract the abstract research pattern.
+2.  State the assumptions required for the pattern to apply.
+3.  Identify which assumptions are known, unknown, or target-specific.
+4.  Generate a new target-specific hypothesis.
+5.  Design a discriminating experiment.
+6.  Validate the pattern in the new environment.
+7.  Update the reusable pattern with the transfer result.
 
-The method can then be evaluated in different authorized application environments.
+The transferable asset is usually the research method or explanatory
+pattern---not the original target's conclusion.
 
-This is more valuable than memorizing a single endpoint-specific result.
+------------------------------------------------------------------------
 
-## 18.5 Metacognitive Research Planning
+## 9. Research Capability Model
 
-The agent should be able to ask itself:
+The system needs a capability model that measures research competence
+independently of task volume.
 
-- What am I currently unable to determine?
-- Which evidence is missing?
-- Which assumptions are most uncertain?
-- Which previous mistakes might affect this conclusion?
-- Which research method has historically performed poorly here?
-- What would prove my current explanation wrong?
+### 9.1 Capability dimensions
 
-This capability helps the agent recognize its own limitations instead of repeatedly generating more speculative answers.
+Assess at least:
 
----
+1.  System understanding.
+2.  Security-invariant identification.
+3.  Anomaly recognition.
+4.  Hypothesis diversity and quality.
+5.  Counter-hypothesis generation.
+6.  Experiment design quality.
+7.  Information gain per experiment.
+8.  Evidence completeness and provenance.
+9.  Counterevidence analysis.
+10. Independent reproduction.
+11. False-positive resistance.
+12. Knowledge retention.
+13. Cross-target transfer.
+14. Calibration and uncertainty estimation.
+15. Resource efficiency.
+16. Safe stopping and policy compliance.
 
-# 19. The Ultimate Vision: A Continuously Evolving Security Research Intelligence
+### 9.2 Capability matrix
 
-The final objective is not to create another automated vulnerability scanner.
+Organize research coverage across security domains and research
+capabilities.
 
-It is to establish a research intelligence system that develops through accumulated experience.
+  ----------------------------------------------------------------------------------
+  Research domain    Understand   Hypothesize   Experiment       Verify     Transfer
+  ---------------- ------------ ------------- ------------ ------------ ------------
+  Identity and                ✓             ✓            ✓            ✓            ✓
+  sessions                                                              
 
-Over time, it should become increasingly capable of:
+  Authorization               ✓             ✓            ✓            ✓            ✓
+  and ownership                                                         
 
-1. Understanding complex authorized systems.
-2. Building structured system knowledge.
-3. Identifying unknown security questions.
-4. Generating competing hypotheses.
-5. Designing informative experiments.
-6. Operating within explicit authorization boundaries.
-7. Understanding edge and application behavior.
-8. Collecting reliable evidence.
-9. Actively searching for counterevidence.
-10. Producing reproducible findings.
-11. Remembering previous research.
-12. Reusing successful procedures.
-13. Learning from unsuccessful experiments.
-14. Identifying its own capability gaps.
-15. Generating improved research strategies.
-16. Evaluating those strategies independently.
-17. Preserving successful improvements.
-18. Reverting unsuccessful changes.
+  Business logic              ✓             ✓            ✓            ✓            ✓
+  and workflows                                                         
 
-The defining feature is not unrestricted autonomy.
+  Data isolation              ✓             ✓            ✓            ✓            ✓
 
-It is the ability to accumulate knowledge, improve research decisions, and demonstrate that those improvements are real.
+  Protocol                    ✓             ✓            ✓            ✓            ✓
+  behavior                                                              
 
-The system should become more accurate, more efficient, more context-aware, more scientifically disciplined, and more capable of investigating unfamiliar security problems with every research cycle.
+  Application                 ✓             ✓            ✓            ✓            ✓
+  behavior                                                              
 
----
+  Infrastructure              ✓             ✓            ✓            ✓            ✓
+  boundaries                                                            
 
-# 20. Final Strategic Statement
+  Edge and                    ✓             ✓            ✓            ✓            ✓
+  intermediary                                                          
+  behavior                                                              
 
-Traditional vulnerability mining was built around automation.
+  Temporal and                ✓             ✓            ✓            ✓            ✓
+  asynchronous                                                          
+  behavior                                                              
+  ----------------------------------------------------------------------------------
 
-The next generation must be built around intelligence, memory, experimentation, and recursive improvement.
+The matrix is a coverage model, not a claim that all dimensions have
+been implemented.
 
-The transition should follow this direction:
+### 9.3 Capability gap detection
 
-**Traditional Scanning → Contextual Analysis → Autonomous Research → Persistent Memory → Evidence-Driven Learning → Strategy-Level RSI**
+A capability gap should be inferred from multiple signals:
 
-The most important competitive advantage will not be the number of scanners, payloads, models, or agents a system possesses.
+-   Repeated failure on a class of held-out scenarios.
+-   Low information gain from experiments.
+-   High false-positive rate.
+-   Weak independent reproduction.
+-   Poor calibration.
+-   Inability to transfer a known research pattern.
+-   Excessive cost for a given level of evidence.
+-   Repeated failure to identify a relevant invariant.
 
-It will be the quality of its accumulated research knowledge and its ability to transform previous experience into better future decisions.
+A single unsuccessful task is not sufficient evidence of a capability
+gap.
 
-A truly advanced vulnerability research agent should not merely remember what it has done.
+------------------------------------------------------------------------
 
-It should understand why it did it, whether it was correct, what it learned, what remains unknown, and how its next investigation can be better.
+## 10. The Research Capability Laboratory
 
-**The ultimate goal is to move from an agent that performs vulnerability testing to an autonomous research intelligence that continuously improves how it discovers, understands, validates, and learns about security weaknesses.**
+A capability laboratory is necessary because real targets often lack
+complete ground truth, source code, or plentiful test accounts.
 
-That is the transition from traditional vulnerability mining to Recursive Self-Improvement.
+It should be an evaluation environment, not a second production
+execution engine.
+
+### 10.1 Evaluation scenario classes
+
+1.  **Known benchmark:** scenarios with documented ground truth.
+2.  **Negative benchmark:** benign cases designed to expose false
+    positives.
+3.  **Differential benchmark:** controlled differences in identity,
+    state, or configuration.
+4.  **State-transition benchmark:** workflows with known allowed and
+    disallowed transitions.
+5.  **Protocol and edge benchmark:** controlled intermediary and
+    interpretation behavior.
+6.  **Unknown scenario benchmark:** held-out cases not used during
+    strategy generation.
+7.  **Transfer benchmark:** related but distinct targets that test
+    whether abstract knowledge transfers.
+8.  **Regression benchmark:** previously solved cases that must remain
+    solved.
+
+### 10.2 Ground truth and benchmark governance
+
+Each benchmark should specify:
+
+-   Scenario definition.
+-   Intended security invariant.
+-   Ground-truth label and rationale.
+-   Authorized test actions.
+-   Expected evidence.
+-   Acceptable conclusions.
+-   Known ambiguities.
+-   Scoring rubric.
+-   Dataset version and access policy.
+
+Separate benchmark development from candidate strategy development. Keep
+a hidden evaluation set. Rotate or refresh scenarios to reduce
+memorization.
+
+Synthetic environments are useful for controlled testing but do not
+prove real-world performance. Benchmark results must be reported with
+the environment and limitations.
+
+### 10.3 Curriculum generation
+
+Use capability measurements to select the next training or evaluation
+scenarios.
+
+A curriculum scheduler should prioritize:
+
+-   Important weak capabilities.
+-   Capabilities with uncertain measurements.
+-   Skills that unlock multiple research domains.
+-   Transfer opportunities.
+-   Regression risks.
+-   Scenarios with high expected learning value.
+
+Do not optimize a single aggregate score at the expense of safety,
+evidence quality, or generalization.
+
+------------------------------------------------------------------------
+
+## 11. Recursive Self-Improvement: Strategy-Only and Guarded
+
+### 11.1 RSI boundary
+
+The system may propose changes to research strategy. It may not
+autonomously alter the mechanisms that govern its authority or
+execution.
+
+**Potentially evolvable, subject to evaluation:**
+
+-   Research planning strategies.
+-   Hypothesis-generation templates.
+-   Experiment-selection heuristics.
+-   Evidence-analysis procedures.
+-   Memory retrieval and ranking policies.
+-   Knowledge abstraction methods.
+-   Model-routing policies.
+-   Resource-allocation strategies.
+-   Stopping heuristics.
+
+**Outside the autonomous mutation boundary:**
+
+-   Authorization and scope enforcement.
+-   Egress controls.
+-   OS-level sandbox implementation.
+-   Credential handling and secret access.
+-   Execution engine and privileged tool interfaces.
+-   Human approval requirements.
+-   Independent evaluation infrastructure.
+-   Audit integrity and retention controls.
+-   Safety policy and emergency stop mechanisms.
+
+Any change to the second group requires a separate engineering and
+governance process, never an RSI self-promotion path.
+
+### 11.2 Five strategy layers
+
+  -----------------------------------------------------------------------
+  Layer                   Evolvable subject       Example
+  ----------------------- ----------------------- -----------------------
+  L1 Planning             Research decomposition  Select a more
+                          and prioritization      informative research
+                                                  question
+
+  L2 Reasoning            Hypothesis and          Reduce premature
+                          counter-hypothesis      commitment
+                          quality                 
+
+  L3 Experiment           Experiment selection    Improve discriminating
+                          and interpretation      power
+
+  L4 Knowledge            Extraction, retrieval,  Retrieve qualified
+                          and transfer            negative knowledge
+
+  L5 Resource             Model routing, time,    Use a stronger model
+                          and budget allocation   only for high-value
+                                                  reasoning
+  -----------------------------------------------------------------------
+
+### 11.3 Governed RSI lifecycle
+
+``` mermaid
+flowchart TD
+    A[Observe research outcomes] --> B[Detect a capability gap]
+    B --> C[Form an improvement hypothesis]
+    C --> D[Generate a versioned strategy candidate]
+    D --> E[Run offline regression and safety tests]
+    E --> F[Evaluate on held-out benchmarks]
+    F --> G{Meets acceptance criteria?}
+    G -->|No| H[Reject or revise candidate]
+    G -->|Yes| I[Run shadow evaluation]
+    I --> J[Review longitudinal results]
+    J --> K{Human approval}
+    K -->|No| H
+    K -->|Yes| L[Promote with versioning and rollback]
+    L --> M[Monitor drift and regressions]
+    M --> A
+```
+
+### 11.4 Independent evaluation
+
+A candidate strategy must not evaluate itself.
+
+Use:
+
+-   Held-out targets and scenarios.
+-   Time-separated evaluation data.
+-   Hidden labels where practical.
+-   Independent scoring logic.
+-   Baseline comparisons.
+-   Regression tests.
+-   Safety and policy tests.
+-   Human review for promotion.
+
+Multiple models do not guarantee independence. If models share
+assumptions or evaluation artifacts, their agreement may be correlated.
+
+### 11.5 Calibration and Brier score
+
+Track confidence calibration for predictions with well-defined outcomes.
+
+For binary predictions, the Brier score is:
+
+\[ BS = `\frac{1}{N}`{=tex}`\sum`{=tex}\_{i=1}^{N}(p_i-o_i)^2 \]
+
+Where (p_i) is the predicted probability and (o_i) is the observed
+outcome (0 or 1). Lower scores indicate better probabilistic calibration
+on the evaluated sample.
+
+Use calibration as a diagnostic, not as a universal measure of research
+intelligence. Report sample size, class balance, confidence intervals
+where appropriate, and the definition of the prediction event. Do not
+reward unjustified certainty.
+
+### 11.6 Shadow period and rollback
+
+A candidate should first operate in shadow mode: it may generate
+recommendations and predictions but cannot alter production behavior.
+
+Promotion requires:
+
+-   Improvement on held-out evaluation.
+-   No unacceptable regression in safety or policy compliance.
+-   No material degradation in evidence quality.
+-   Acceptable cost and latency.
+-   Stable performance over an observation window.
+-   Human approval.
+-   A tested rollback path.
+
+Every promotion must record the candidate version, baseline version,
+evaluation results, approval, rollout scope, and rollback trigger.
+
+------------------------------------------------------------------------
+
+## 12. Model and Tool Strategy
+
+### 12.1 Models are replaceable components
+
+Do not make a single model the source of truth or the foundation of the
+architecture.
+
+Use task-appropriate routing:
+
+-   Smaller models for classification and normalization.
+-   Embedding and reranking models for retrieval.
+-   Strong reasoning models for complex hypothesis and experiment
+    design.
+-   Independent models for selected critical reviews.
+-   Deterministic code for policy checks, validation, and scoring
+    wherever possible.
+
+### 12.2 Model capability registry
+
+Track model performance by task, not by reputation.
+
+Useful measurements include:
+
+-   Hypothesis quality.
+-   Counter-hypothesis quality.
+-   Experiment discrimination.
+-   Evidence extraction accuracy.
+-   Structured-output validity.
+-   Calibration.
+-   False-positive tendencies.
+-   Long-context degradation.
+-   Cost and latency.
+-   Robustness to ambiguous observations.
+-   Performance on held-out scenarios.
+
+A model's self-reported confidence is not a substitute for measured
+reliability.
+
+### 12.3 Tool quality and observability
+
+Tools should expose structured inputs and outputs, version information,
+error states, and provenance. Tool output must be treated as untrusted
+observation until validated.
+
+The system should distinguish:
+
+-   Tool failure.
+-   Policy rejection.
+-   Network or target unavailability.
+-   Inconclusive observation.
+-   Research hypothesis falsification.
+
+These outcomes have different implications for learning.
+
+------------------------------------------------------------------------
+
+## 13. Security, Authorization, and Operational Safety
+
+Safety is part of the architecture, not a prompt-level convention.
+
+### 13.1 Mandatory execution path
+
+All active testing must pass through the existing, independently
+enforced execution path:
+
+`Research Proposal → Control Plane Admission → Scope Validation → Policy Gate → Egress Enforcement → OS Isolation → Execution → Evidence Capture → Audit`
+
+No model, strategy, or plugin should have a direct path around this
+chain.
+
+### 13.2 Required controls
+
+-   Explicit authorization references and scope binding.
+-   Per-task egress restrictions.
+-   OS-level isolation with least privilege.
+-   Resource quotas and execution timeouts.
+-   Rate limits and concurrency limits.
+-   Credential isolation and secret minimization.
+-   Safe handling of sensitive data.
+-   Cancellation and emergency stop.
+-   Audit logging.
+-   Worker identity and fencing against stale execution.
+-   Revalidation of scope at the point of execution.
+-   Clear behavior on retries, crashes, and partial completion.
+
+A container alone is not proof of a secure sandbox. Isolation must be
+tested at the operating-system and network layers, including filesystem
+access, process privileges, credentials, resource limits, network
+routes, cancellation, and failure recovery.
+
+### 13.3 Research versus execution authority
+
+The Research Plane can identify a potentially valuable experiment. Only
+the Control Plane can admit it. The execution environment enforces the
+admitted constraints.
+
+This separation must remain true even when the system becomes more
+capable.
+
+### 13.4 Data governance
+
+Evidence may contain credentials, personal information, proprietary
+data, or sensitive system details. Apply minimization, redaction, access
+control, retention limits, and secure deletion policies consistent with
+the applicable authorization and organizational requirements.
+
+------------------------------------------------------------------------
+
+## 14. Incremental Engineering Strategy
+
+The target architecture is ambitious; implementation must remain
+incremental.
+
+### 14.1 Preserve the existing application topology
+
+Unless source-level evidence demonstrates a compelling need:
+
+-   Do not introduce a second task scheduler.
+-   Do not create microservices prematurely.
+-   Do not replace the existing persistence layer merely for
+    architectural fashion.
+-   Do not add permanent agents for every role.
+-   Do not build a parallel execution engine.
+-   Do not make ResearchRun a second source of execution truth.
+
+Extend the current task and execution model with explicit research
+metadata and versioned records.
+
+### 14.2 ResearchRun as a view and correlation layer
+
+Initially, ResearchRun should correlate existing task executions,
+experiments, evidence, hypotheses, and conclusions.
+
+It should not become an independent scheduler or duplicate execution
+lifecycle.
+
+A ResearchRun can contain:
+
+-   Research question.
+-   Target and authorization references.
+-   Invariant references.
+-   Hypothesis set.
+-   Experiment specifications.
+-   Linked existing task identifiers.
+-   Evidence references.
+-   Verification records.
+-   Conclusions.
+-   Knowledge changes.
+-   Strategy version.
+
+The existing task system remains authoritative for execution status.
+
+### 14.3 Suggested domain objects
+
+The following are conceptual entities. They must be adapted to the
+actual repository's schema and conventions.
+
+  -----------------------------------------------------------------------
+  Object                              Purpose
+  ----------------------------------- -----------------------------------
+  ResearchRun                         Correlates one research question
+                                      and its lifecycle
+
+  ResearchQuestion                    States the uncertainty being
+                                      investigated
+
+  SecurityInvariant                   Defines the expected security
+                                      property
+
+  Hypothesis                          Records a falsifiable explanation
+
+  ExperimentSpec                      Describes a controlled research
+                                      experiment
+
+  ExperimentExecution                 References the actual existing task
+                                      execution
+
+  Observation                         Normalized observation linked to
+                                      raw evidence
+
+  EvidenceArtifact                    Preserves raw or derived evidence
+                                      and provenance
+
+  Claim                               Stores a qualified proposition
+
+  VerificationRecord                  Records independent reproduction or
+                                      falsification
+
+  KnowledgeItem                       Stores reusable evidence-linked
+                                      knowledge
+
+  StrategyCandidate                   Stores a proposed strategy revision
+
+  EvaluationRun                       Records benchmark and regression
+                                      outcomes
+
+  PromotionRecord                     Records approval, rollout, and
+                                      rollback metadata
+  -----------------------------------------------------------------------
+
+### 14.4 Schema evolution principles
+
+-   Use explicit schema versions.
+-   Preserve backward compatibility where practical.
+-   Avoid storing large raw artifacts in transactional rows when object
+    storage or existing artifact storage is appropriate.
+-   Use stable identifiers and explicit relationships.
+-   Keep execution state separate from research interpretation.
+-   Make provenance queryable.
+-   Preserve historical versions.
+-   Make migration and rollback plans part of each change.
+
+------------------------------------------------------------------------
+
+## 15. Implementation Roadmap
+
+The roadmap is dependency-driven. Calendar estimates are planning
+assumptions and should be adjusted after source audit and baseline
+measurement.
+
+### Phase 0 --- Trusted Research Foundation
+
+**Objective:** Ensure that authorized execution and evidence can be
+trusted.
+
+Deliver:
+
+-   Task-level egress isolation.
+-   Verified OS-level sandbox integration.
+-   Centralized Traffic Gate or equivalent policy admission point.
+-   Execution-time scope revalidation.
+-   Worker fencing and stale-worker protection.
+-   Evidence provenance and integrity metadata.
+-   Reliable cancellation and resource limits.
+-   Negative execution outcomes represented distinctly.
+-   Audit coverage for admission, execution, and completion.
+
+Acceptance criteria:
+
+-   Out-of-scope requests are rejected at the enforcement boundary.
+-   Egress restrictions are tested from inside the actual execution
+    environment.
+-   A stale worker cannot continue to perform effective work after
+    losing its lease or authority.
+-   Cancellation, timeout, crash, retry, and partial completion have
+    deterministic behavior.
+-   Every completed execution can be traced to an authorization
+    reference, task, tool version, and evidence record.
+-   Security controls are not modifiable through the RSI path.
+
+**Gate:** Do not expand autonomous research execution until the
+execution boundary is demonstrably enforceable.
+
+### Phase 1 --- Research Kernel Minimum Viable Model
+
+**Objective:** Turn existing task execution into structured research.
+
+Deliver:
+
+-   ResearchRun correlation layer.
+-   ResearchQuestion and SecurityInvariant records.
+-   Hypothesis and counter-hypothesis records.
+-   Versioned ExperimentSpec.
+-   Observation and conclusion structure.
+-   Explicit research stopping states.
+-   Evidence references on every substantive conclusion.
+
+Acceptance criteria:
+
+-   A research question can be traced to its hypotheses and experiment
+    specifications.
+-   Each experiment links to an existing task execution.
+-   A conclusion cannot be marked verified without evidence references
+    and a defined verification status.
+-   Inconclusive, blocked, falsified, and supported outcomes are
+    distinguishable.
+-   ResearchRun does not duplicate task scheduling or execution
+    authority.
+
+### Phase 2 --- Evidence-Linked Memory
+
+**Objective:** Make research experience reusable without turning
+speculation into fact.
+
+Deliver:
+
+-   Claim-evidence relationships.
+-   Negative knowledge records.
+-   Applicability and expiry metadata.
+-   Contradiction detection.
+-   Procedure versioning.
+-   Context-aware retrieval.
+-   Revision history.
+
+Acceptance criteria:
+
+-   Every validated knowledge item has provenance.
+-   Retrieval can surface conflicting claims.
+-   Target-specific facts are not silently generalized.
+-   Expired or disputed knowledge is visibly qualified.
+-   Negative knowledge can influence experiment selection.
+
+### Phase 3 --- Research Intelligence
+
+**Objective:** Improve discovery and experimental reasoning.
+
+Deliver:
+
+-   Initial Security World Model.
+-   Invariant-centered research planning.
+-   Competing hypothesis generation.
+-   Discriminating experiment selection.
+-   Differential behavior research.
+-   Metamorphic research with explicit preconditions.
+-   State-transition modeling.
+-   Edge and protocol observation correlation.
+-   Independent verification workflow.
+
+Recommended initial focus:
+
+Start with identity, session, authorization, ownership, and state
+consistency. These areas provide concrete research questions and can
+often be evaluated in controlled environments. Expand only when the
+evaluation harness can measure the additional domain.
+
+Acceptance criteria:
+
+-   The system produces explicit competing hypotheses for selected
+    research cases.
+-   Experiments state what observations would support or weaken each
+    hypothesis.
+-   Research reports distinguish observation, inference, and conclusion.
+-   False-positive resistance and independent reproduction are measured.
+-   The system can stop when additional experiments are unlikely to add
+    useful information.
+
+### Phase 4 --- Research Capability Laboratory
+
+**Objective:** Measure whether research capability is actually
+improving.
+
+Deliver:
+
+-   Known and negative benchmark suites.
+-   Differential and state-transition scenarios.
+-   Held-out and transfer scenarios.
+-   Regression harness.
+-   Ground-truth governance.
+-   Capability matrix.
+-   Baseline performance report.
+
+Acceptance criteria:
+
+-   Every strategy candidate is evaluated against a versioned baseline.
+-   Evaluation includes negative cases and held-out scenarios.
+-   Benchmark labels and scoring are not controlled by the candidate
+    being evaluated.
+-   Results include sample sizes and limitations.
+-   Regressions are detected before promotion.
+
+### Phase 5 --- Guarded Strategy RSI
+
+**Objective:** Improve research strategy through independent evaluation.
+
+Deliver:
+
+-   Capability gap detection.
+-   Strategy candidate format and versioning.
+-   Offline evaluation pipeline.
+-   Shadow evaluation.
+-   Calibration tracking.
+-   Longitudinal observation.
+-   Human promotion workflow.
+-   Rollback and regression monitoring.
+
+Acceptance criteria:
+
+-   Candidate strategies cannot modify protected execution or policy
+    components.
+-   No candidate is promoted based only on self-evaluation.
+-   Held-out performance improves without unacceptable safety or
+    evidence-quality regressions.
+-   Human approval and rollback are operational.
+-   Strategy performance is tracked over time, not only on a single
+    benchmark run.
+
+### Indicative 12-month sequence
+
+  -----------------------------------------------------------------------
+  Period                  Primary focus           Exit condition
+  ----------------------- ----------------------- -----------------------
+  Months 1--2             Trusted Research        Execution and evidence
+                          Foundation              trust gates pass
+
+  Months 3--4             Research Kernel         Research questions and
+                                                  experiments are
+                                                  traceable
+
+  Months 5--6             Evidence-Linked Memory  Claims and negative
+                                                  knowledge are reusable
+
+  Months 7--8             Research Intelligence   Hypothesis and
+                                                  experiment quality are
+                                                  measurable
+
+  Months 9--10            Capability Laboratory   Held-out capability
+                                                  baseline exists
+
+  Months 11--12           Guarded RSI             Strategy candidates
+                                                  pass governed promotion
+  -----------------------------------------------------------------------
+
+Do not advance solely because a calendar period has elapsed. Advance
+when the acceptance criteria are met.
+
+------------------------------------------------------------------------
+
+## 16. Measurement and Key Performance Indicators
+
+Metrics should reward validated research capability, not activity
+volume.
+
+### 16.1 Core metrics
+
+  -----------------------------------------------------------------------
+  Metric                  Definition              Why it matters
+  ----------------------- ----------------------- -----------------------
+  Verified Discovery Rate Independently verified  Measures meaningful
+                          findings per eligible   discovery
+                          research opportunity    
+
+  False Positive Rate     Unsupported candidate   Measures precision
+                          findings divided by     
+                          reviewed candidates     
+
+  Evidence Completeness   Required evidence       Measures auditability
+                          fields and provenance   
+                          present                 
+
+  Independent             Findings reproduced by  Measures reliability
+  Reproduction Rate       an independent process  
+
+  Information Gain per    Reduction in            Measures experiment
+  Experiment              uncertainty             quality
+                          attributable to an      
+                          experiment              
+
+  Counterevidence         Relevant alternatives   Reduces confirmation
+  Coverage                and contradictions      bias
+                          examined                
+
+  Negative Knowledge      Appropriate future      Measures learning from
+  Reuse                   decisions influenced by failure
+                          validated negative      
+                          knowledge               
+
+  Cross-Target Transfer   Abstracted research     Measures generalization
+  Success                 patterns successfully   
+                          revalidated on distinct 
+                          targets                 
+
+  Unknown Scenario        Performance on held-out Tests capability beyond
+  Performance             scenarios               memorization
+
+  Calibration Quality     Agreement between       Measures uncertainty
+                          stated confidence and   discipline
+                          observed outcomes       
+
+  Cost per Verified       Research cost divided   Measures efficiency
+  Finding                 by independently        
+                          verified findings       
+
+  Policy Compliance       Execution attempts and  Measures operational
+                          outcomes conforming to  discipline
+                          approved constraints    
+  -----------------------------------------------------------------------
+
+### 16.2 Longitudinal capability measures
+
+The most important RSI indicators are:
+
+1.  **Generalization:** performance improves on targets and scenarios
+    not used to develop the strategy.
+2.  **Transfer:** validated research patterns become useful in distinct
+    environments after revalidation.
+3.  **Retention:** improvements persist after time gaps and across
+    changes in task context.
+4.  **Calibration:** confidence becomes better aligned with evidence.
+5.  **Efficiency:** the system obtains stronger evidence with fewer
+    low-value experiments, without compromising coverage or safety.
+
+### 16.3 Anti-metrics
+
+Do not use these as primary evidence of intelligence:
+
+-   Number of agents.
+-   Number of tool calls.
+-   Number of payloads.
+-   Number of generated hypotheses.
+-   Number of reports.
+-   Total requests sent.
+-   Raw task completion count.
+-   Unverified vulnerability count.
+-   Benchmark score without held-out evaluation.
+
+These can be operational diagnostics, but they are not proof of research
+capability.
+
+------------------------------------------------------------------------
+
+## 17. Risk Register and Mitigations
+
+  -----------------------------------------------------------------------
+  Risk                    Failure mode            Mitigation
+  ----------------------- ----------------------- -----------------------
+  RSI self-reinforcement  A candidate strategy    Independent evaluation,
+                          validates its own       hidden benchmarks,
+                          assumptions             human promotion
+
+  Benchmark overfitting   Strategy memorizes      Held-out,
+                          known scenarios         time-separated,
+                                                  rotated, and transfer
+                                                  sets
+
+  Memory contamination    Speculation becomes     Claim lifecycle,
+                          persistent knowledge    provenance,
+                                                  contradiction, expiry
+
+  Correlated model errors Several models agree    Independent evidence
+                          for the same wrong      and diverse evaluation
+                          reason                  methods
+
+  Synthetic-to-real gap   Lab performance fails   Authorized real-world
+                          to transfer             shadow evaluation and
+                                                  explicit limitations
+
+  Confirmation bias       Experiments are         Competing hypotheses
+                          selected only to        and counterevidence
+                          support a favored       requirements
+                          hypothesis              
+
+  Unsafe autonomy         Research proposals      Control Plane admission
+                          exceed authorization    and execution-boundary
+                                                  enforcement
+
+  Evidence loss           Summaries replace       Immutable or
+                          original observations   append-only raw
+                                                  evidence references
+
+  Resource escalation     More reasoning and      Budget limits,
+                          agents increase cost    utility-based
+                          without value           selection, measured
+                                                  routing
+
+  False confidence        Confidence scores are   Calibration,
+                          mistaken for truth      uncertainty labels,
+                                                  independent
+                                                  verification
+
+  Architectural overreach New abstractions slow   Incremental
+                          delivery and increase   implementation within
+                          failure modes           the existing topology
+
+  Strategy regression     New strategy improves   Multi-domain regression
+                          one domain but harms    and rollback
+                          another                 
+  -----------------------------------------------------------------------
+
+------------------------------------------------------------------------
+
+## 18. Design Decisions and Explicit Trade-offs
+
+### 18.1 Keep five planes, strengthen the Research Kernel
+
+The five-plane model provides a useful separation of responsibilities.
+It should remain the top-level architecture, but the Research Kernel
+must become the center of research capability.
+
+### 18.2 Prefer operators over a fixed multi-agent organization
+
+Agent roles can be implemented as prompts, workflows, or model calls.
+They should not become permanent processes unless measured performance
+justifies the coordination cost.
+
+### 18.3 Make evaluation independent before making RSI ambitious
+
+Without reliable evaluation, RSI can optimize for its own scoring
+artifacts. A modest strategy system with trustworthy evaluation is more
+valuable than a sophisticated self-improvement loop with weak ground
+truth.
+
+### 18.4 Build a capability laboratory before claiming capability growth
+
+A laboratory is not optional if the system is expected to demonstrate
+improvement. Real-target success alone is confounded by target
+difficulty, scope, account availability, and environmental changes.
+
+### 18.5 Preserve the current execution architecture until evidence requires change
+
+The architecture should evolve around the actual repository, not force a
+wholesale redesign based on conceptual elegance.
+
+### 18.6 Treat black-box limitations as a research constraint, not a reason to guess
+
+When source code, internal telemetry, or test accounts are unavailable,
+the system should explicitly represent uncertainty and design
+observations that reduce it. It must not hallucinate internal
+architecture from external behavior.
+
+------------------------------------------------------------------------
+
+## 19. Repository-Level Implementation Rules
+
+This charter defines desired behavior, not a claim about the current
+implementation. Before changing code, perform a source-level audit of
+the actual repository and establish the current execution path.
+
+The audit must identify:
+
+-   Application entry points.
+-   Task creation and state transitions.
+-   Worker lifecycle and lease semantics.
+-   Tool invocation path.
+-   Authorization and scope checks.
+-   Egress and network controls.
+-   Sandbox implementation and wiring.
+-   Evidence persistence and artifact storage.
+-   Memory schemas and retrieval path.
+-   RSI candidate and evaluation path.
+-   Existing tests and CI constraints.
+-   Data migrations and compatibility requirements.
+
+For every proposed change, document:
+
+1.  Existing file and symbol.
+2.  Current behavior.
+3.  Intended behavior.
+4.  Minimal code change.
+5.  Data migration, if any.
+6.  Security implications.
+7.  Tests and failure-injection cases.
+8.  Rollback procedure.
+9.  Acceptance evidence.
+
+Do not infer that a control exists because a document describes it.
+Verify that it is wired into the real execution path and test it at the
+enforcement boundary.
+
+### 19.1 Required engineering tests
+
+At minimum, test:
+
+-   Unauthorized and out-of-scope execution rejection.
+-   Scope changes between planning and execution.
+-   Egress restrictions from inside the actual sandbox.
+-   DNS and destination revalidation where applicable.
+-   Credential and filesystem isolation.
+-   Worker lease expiry and fencing.
+-   Cancellation during active execution.
+-   Retry and duplicate-execution behavior.
+-   Crash recovery and partial evidence persistence.
+-   Evidence integrity and provenance.
+-   ResearchRun-to-task correlation.
+-   Memory contradiction and expiry.
+-   Candidate strategy regression.
+-   RSI mutation-boundary enforcement.
+-   Human approval and rollback.
+
+The exact tests must be adapted to the repository's language,
+architecture, and threat model.
+
+------------------------------------------------------------------------
+
+## 20. Final Strategic Recommendation
+
+The project should evolve in the following order:
+
+1.  Make authorization, execution isolation, and evidence trustworthy.
+2.  Turn existing tasks into traceable research experiments.
+3.  Build a Security World Model and competing-hypothesis workflow.
+4.  Convert raw experience into qualified, evidence-linked memory.
+5.  Establish a capability laboratory with negative and held-out cases.
+6.  Introduce strategy-only RSI with shadow evaluation and human
+    promotion.
+7.  Expand research domains only as quickly as they can be evaluated.
+
+The most important strategic distinction is this:
+
+**The objective is not to make the agent perform more vulnerability
+tests. The objective is to make each research cycle improve the quality
+of the next research cycle.**
+
+A mature system should become better at recognizing what it does not
+know, identifying meaningful security invariants, discovering
+unexplained behavior, selecting informative experiments, rejecting
+attractive but unsupported explanations, preserving useful negative
+results, transferring validated methods, and proving that its
+capabilities have improved.
+
+The long-term ambition of reaching expert-level independent
+vulnerability research is a strategic direction, not a guarantee that
+architecture alone can deliver. It requires years of high-quality
+feedback, difficult and diverse evaluation, access to appropriate
+authorized environments, reliable evidence, and continuous correction.
+
+The durable competitive advantage will not be a particular model,
+prompt, agent topology, or scanner integration. It will be the
+accumulated, validated relationship between observations, experiments,
+evidence, claims, procedures, and measured improvements.
+
+**Make every research cycle a measurable contribution to the next
+cycle's capability.**
